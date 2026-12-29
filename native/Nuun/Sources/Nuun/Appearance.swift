@@ -332,7 +332,7 @@ struct ColorRows: View {
         let color = ColorSliders.shared, spec = ColorSliders.spec(channel)
         let shown = Binding(get: { color.shown(channel) }, set: { color.move(channel, to: $0) })
         return HStack(spacing: 8) {
-            Nu9veSlider(value: shown, spec: spec) { color.editing($0, save: save) }.givesKeyboardBack()
+            Nu9veSlider(value: shown, spec: spec) { color.editing($0, save: save) }
             Nu9veNumberField(value: shown, spec: spec) { color.editing($0, save: save) }.frame(width: 60)
         }
     }

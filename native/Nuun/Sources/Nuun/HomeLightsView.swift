@@ -470,7 +470,6 @@ struct LightControlRow: View {
                         movingLevel = editing
                         if !editing { Task { await store.brightness(target, level) } }
                     }
-                    .givesKeyboardBack()
                     .accessibilityLabel(Text("Brillo de \(title)"))
                 }
                 .frame(width: 110)
@@ -482,7 +481,6 @@ struct LightControlRow: View {
                         movingWarmth = editing
                         if !editing { Task { await store.temperature(target, mirek: Int(warmth.rounded())) } }
                     }
-                    .givesKeyboardBack()
                     .help("Temperatura: fría a cálida")
                     .accessibilityLabel(Text("Temperatura de \(title)"))
                     .accessibilityValue(kelvin)

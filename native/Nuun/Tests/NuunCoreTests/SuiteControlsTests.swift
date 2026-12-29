@@ -136,8 +136,14 @@ import Testing
     private static func fields(_ view: NSView) -> [NSTextField] {
         ((view as? NSTextField).map { $0.isEditable ? [$0] : [] } ?? []) + view.subviews.flatMap(fields)
     }
-    private static func catcher(_ view: NSView) -> NSView? {
-        view is EventCatcher.Catcher ? view : view.subviews.lazy.compactMap(catcher).first
+    /// Where the slider is: behind it, and it takes nothing.
+    private struct Place: NSViewRepresentable {
+        final class Mark: NSView { override func hitTest(_ point: NSPoint) -> NSView? { nil } }
+        func makeNSView(context: Context) -> Mark { Mark() }
+        func updateNSView(_ view: Mark, context: Context) {}
+    }
+    private static func place(_ view: NSView) -> NSView? {
+        view is Place.Mark ? view : view.subviews.lazy.compactMap(place).first
     }
     private func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
     private func eventually(_ condition: () -> Bool) async throws {
@@ -175,13 +181,14 @@ import Testing
         #expect(agent.params(of: "lights_set").count == 1)
     }
 
+    /// The core's slider does it alone: a second one in nüün took the keyboard from the note again.
     @Test func aSliderUsedWithTheMouseGivesTheKeyboardBack() async throws {
-        let (window, note) = try await desk(Nu9veSlider(value: .constant(50), spec: LightSliders.brightness(reported: 50)).givesKeyboardBack())
+        let (window, note) = try await desk(Nu9veSlider(value: .constant(50), spec: LightSliders.brightness(reported: 50)).background(Place()))
         defer { window.close() }
         window.makeFirstResponder(note)
         try await settle()
         note.currentEditor()?.selectedRange = NSRange(location: 4, length: 0)
-        let slider = try #require(window.contentView.flatMap(Self.catcher))
+        let slider = try #require(window.contentView.flatMap(Self.place))
         let center = slider.convert(NSPoint(x: slider.bounds.midX, y: slider.bounds.midY), to: nil)
         window.mouse(.leftMouseDown, center)
         // What the press does in a window on screen: the slider takes the keyboard.
@@ -196,12 +203,12 @@ import Testing
     }
 
     @Test func aSliderReachedWithTabKeepsTheArrows() async throws {
-        let (window, note) = try await desk(Nu9veSlider(value: .constant(50), spec: LightSliders.brightness(reported: 50)).givesKeyboardBack())
+        let (window, note) = try await desk(Nu9veSlider(value: .constant(50), spec: LightSliders.brightness(reported: 50)).background(Place()))
         defer { window.close() }
         window.selectKeyView(following: note)
         try await settle()
         let holder = window.firstResponder
-        let slider = try #require(window.contentView.flatMap(Self.catcher))
+        let slider = try #require(window.contentView.flatMap(Self.place))
         let center = slider.convert(NSPoint(x: slider.bounds.midX, y: slider.bounds.midY), to: nil)
         window.mouse(.leftMouseDown, center)
         window.mouse(.leftMouseUp, center)
