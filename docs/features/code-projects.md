@@ -1,6 +1,6 @@
 # Proyectos de código
 
-Estado: **C1 a C5 instalados en la M1** (27 dic 2026), con C1 a C4 usados por la persona con sus repos y C5 (§6) sin un «Commit y subir» real; Secretos (S5) y Respaldos (R4) esperan a la suite con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en [STATUS](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-12-09_2026-12-17.md#proyectos-de-código-c1--2026-12-17). El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#ux--revisión-del-17-dic-pedido-del-usuario).
+Estado: **C1 a C5 instalados en la M1** (27 dic 2026), con C1 a C4 usados por la persona con sus repos y C5 (§6) sin un «Commit y subir» real; Secretos (S5) y Respaldos (R4) esperan a la suite con las decisiones del usuario ([revisión de UX](ux-review-2026-12-17.md) y sus respuestas en [§7](#7-lo-que-decidió-el-usuario)). Lo hecho, en STATUS. El orden está en el plan.
 
 ## 1. Lo que pidió el usuario
 
@@ -17,7 +17,7 @@ Lo quiere en nüün:
 ## 2. Lo que ya hay y con qué se alinea
 
 - **Acumulados** ya recorre las carpetas de código: lee el remoto de cada repo desde `.git/config` (`repo_remote` en [`accumulations.rs`](../../engine/crates/nuun-media/src/accumulations.rs)) y muestra el ícono del proyecto. Es el mismo inventario, visto por lo que pesa.
-- **La suite ya le da a nüün la vista de proyectos de código.** En [proyectos y secretos](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-y-secretos-next.md), «proyecto» es un repo en una carpeta de la máquina. Su bóveda de secretos (S5) y su catálogo de respaldos (R4) llegan a nüün después de la terminal (decisión 99). Esta vista es su base: la tarjeta de un repo es donde después vivirán «Secretos» y «Respaldos».
+- **La suite ya le da a nüün la vista de proyectos de código.** En proyectos y secretos, «proyecto» es un repo en una carpeta de la máquina. Su bóveda de secretos (S5) y su catálogo de respaldos (R4) llegan a nüün después de la terminal (decisión 99). Esta vista es su base: la tarjeta de un repo es donde después vivirán «Secretos» y «Respaldos».
 - **La clave del repo** es su remoto normalizado (`github.com/dueño/repo`), la misma que usa la bóveda. Así la misma clave sirve en la M1 y en la M4. Un repo sin remoto se identifica por su ruta en esa máquina.
 - **Biblioteca → Proyectos** hoy sólo tiene proyectos de media. Los de código entran como un tipo más ([revisión §4](ux-review-2026-12-17.md#4-biblioteca--proyectos)), no como una app aparte.
 
@@ -141,11 +141,11 @@ El 17 dic, sobre las preguntas de la [revisión §6](ux-review-2026-12-17.md#6-l
 - **Fetch:** cada 15 minutos con la vista abierta, para probar; en segundo plano, una vez al día si pasó un día sin preguntar, con avisos de lo pendiente.
 - **Sin terminal en el camino normal.** Primero el estado y lo que se puede hacer (pull, push); la terminal o el editor, sólo para lo que nüün no resuelve.
 
-**Abierto, técnico:** con nüün cerrada, ¿quién hace la pasada diaria? Recomendación: al principio, nüün al abrir o al despertar la Mac, si pasó un día; después, el agente (que ya corre como LaunchAgent) como tarea programada, cuando el core tenga cómo despertar el host de fondo de una app ([proyectos y flujos](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md)).
+**Abierto, técnico:** con nüün cerrada, ¿quién hace la pasada diaria? Recomendación: al principio, nüün al abrir o al despertar la Mac, si pasó un día; después, el agente (que ya corre como LaunchAgent) como tarea programada, cuando el core tenga cómo despertar el host de fondo de una app.
 
 ## 8. Hacia Navi y las otras máquinas
 
-El usuario pidió el 17 dic ver desde el celular los proyectos de cada máquina y actuar sobre ellos. El diseño de la suite está en [Proyectos en Navi](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md) (propuesta, sin código). Lo que le toca a nüün:
+El usuario pidió el 17 dic ver desde el celular los proyectos de cada máquina y actuar sobre ellos. El diseño de la suite está en Proyectos en Navi (propuesta, sin código). Lo que le toca a nüün:
 
 - **P1b · la foto (18 dic, core `258458e`), instalada en las dos Macs.** El contrato es [`nu9ve-projects-v1`](../../vendor/nu9ve-core/contracts/nu9ve-projects-v1.md).
   - **Motor, `code_projects_snapshot`:** arma `nu9ve-projects-snapshot/1` desde el inventario, sin red y sin tocar los repos. Por repo lleva `id`, `name`, `service`, `key`, `group` (su nombre), `branch`, `state`, `ahead`, `behind`, `changes`, `conflicts`, `last_commit {at, subject}` y `last_fetch`. Sin `media` por ahora.
@@ -164,4 +164,4 @@ El usuario pidió el 17 dic ver desde el celular los proyectos de cada máquina 
 
 Las dos Macs ya la publican. Falta verla en el iPhone con la vista de Navi (P1d). P2 ya tiene la pregunta 141 decidida y espera a P1.
 
-**Lo que decidió la sesión de Navi (17 dic)** ([§9 del diseño](https://github.com/nu9ve/inner-core/blob/main/docs/proyectos-en-navi-next.md#9-lo-abierto)): no hay enlace local entre Navi y nüün para esto. La foto va sólo por la nube y Navi la muestra en su pantalla Equipos, que ya tiene una maqueta DEMO. Las luces del iPhone tampoco pasan por la Mac: Navi busca los Kasa solo en su subred, y el directorio del hogar que nüün podría pasarle queda como complemento ([luces](home-lights.md#equipos-del-hogar-para-navi-propuesta-2026-12-17)). Lo único que toca a nüün de la pregunta 139 es que, si se retira Navi Notas en la Mac, Ajustes › Cuenta queda como el lugar para crear la llave y aprobar el teléfono.
+**Lo que decidió la sesión de Navi (17 dic)**: no hay enlace local entre Navi y nüün para esto. La foto va sólo por la nube y Navi la muestra en su pantalla Equipos, que ya tiene una maqueta DEMO. Las luces del iPhone tampoco pasan por la Mac: Navi busca los Kasa solo en su subred, y el directorio del hogar que nüün podría pasarle queda como complemento ([luces](home-lights.md#equipos-del-hogar-para-navi-propuesta-2026-12-17)). Lo único que toca a nüün de la pregunta 139 es que, si se retira Navi Notas en la Mac, Ajustes › Cuenta queda como el lugar para crear la llave y aprobar el teléfono.

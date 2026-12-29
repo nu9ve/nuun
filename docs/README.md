@@ -7,7 +7,7 @@
 | Entender nüün en cinco minutos | [CONTEXT](CONTEXT.md) |
 | Saber qué funciona hoy y con qué evidencia | [STATUS](STATUS.md) |
 | Ver todas las features, su estado y dónde vive su código | [Features](features/README.md) |
-| Saber qué sigue | [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) (en la bitácora, privada) |
+| Saber qué sigue | El plan de trabajo, que vive fuera de este repo ([suite](#contratos-y-suite)) |
 | Instalar la app, registrar discos, operar y recuperar | [Operación](operations.md) |
 | Cambiar código o retomar una sesión | [Desarrollo](development.md) y el [AGENTS](../AGENTS.md) de la raíz |
 | Preparar una build para distribuir | [Gates de release](release.md) |
@@ -42,13 +42,13 @@ La arquitectura de media y la experiencia buscada están en [arquitectura](media
 
 - [Contratos entre apps](contracts/README.md): qué acuerda nüün con devyat, Clipper y Atlas, y qué está adoptado.
 - Los contratos de la suite (tema, shell de macOS, agente, items, luces, MCP, avisos, Windows) están en la [copia fijada del core](../vendor/nu9ve-core/contracts). Se leen aquí y se cambian en `nu9ve/core`; después se vuelve a fijar la copia con `vendor/nu9ve-core/scripts/sync-core.sh` y el gate lo comprueba con `--check`.
-- La coordinación de la suite (estado de cada app, decisiones, diseños entre repos) está en `nu9ve/inner-core`, que es privado. Con acceso, empieza por el `SUITE.local.md` de tu checkout.
+- La coordinación de la suite (estado de cada app, decisiones, diseños entre repos) y el plan de trabajo viven fuera de este repo. Con acceso, empieza por el `SUITE.local.md` de tu checkout.
 - [Abrir nüün](open-source.md): licencia, aportes y lo que todavía es personal.
 
 ## Historia
 
-- Las entregas de cada quincena, las corridas físicas y los cierres están en la [bitácora](https://github.com/nu9ve/bitacora/tree/main/apps/nuun/releases), que es privada.
-- Las revisiones y auditorías cerradas también están en la bitácora, en [historia](https://github.com/nu9ve/bitacora/tree/main/apps/nuun/history): la auditoría inicial de media, la revisión de la app de octubre, el análisis de pasar a Rust, el retiro de Python, la validación Sony y el inventario de SONIDO.
+- Las entregas de cada quincena, las corridas físicas y los cierres están en la bitácora, fuera de este repo.
+- Las revisiones y auditorías cerradas también están ahí: la auditoría inicial de media, la revisión de la app de octubre, el análisis de pasar a Rust, el retiro de Python, la validación Sony y el inventario de SONIDO.
 - El importador anterior (`legacy-save`) sigue en el código: [importador histórico](importing.md).
 
 ## Cómo se mantiene

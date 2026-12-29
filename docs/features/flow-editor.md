@@ -95,5 +95,5 @@ Automatizar copias al conectar queda después, con pruebas en discos reales.
 
 ## 6. Por decidir
 
-- **Dónde nace el lienzo.** El rumbo de la suite dice que `Nu9veNodeCanvas` [nace en nove](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md#34-editor-de-nodos-nu9venodecanvas), pero el 26 dic no hay código suyo en ese repo. Nació aquí, genérico y sin tipos de nüün ([`NodeCanvas.swift`](../../native/Nuun/Sources/Nuun/NodeCanvas.swift)); sube al core cuando nove lo use.
+- **Dónde nace el lienzo.** El rumbo de la suite dice que `Nu9veNodeCanvas` nace en nove, pero el 26 dic no hay código suyo en ese repo. Nació aquí, genérico y sin tipos de nüün ([`NodeCanvas.swift`](../../native/Nuun/Sources/Nuun/NodeCanvas.swift)); sube al core cuando nove lo use.
 - **Windows** tiene F1 a F3 desde el 27 dic, con las mismas reglas y vistas en QA con datos inventados: el motor decide el grafo y [`NodeCanvas.cs`](../../native/windows/Nuun/Pages/Flows/NodeCanvas.cs) sólo dibuja. Falta una tarjeta real. Sube al core junto con el de la Mac.

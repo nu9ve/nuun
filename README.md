@@ -83,7 +83,7 @@ El importador anterior sigue disponible como `legacy-save` y tiene garantías di
 - [Mapa de la documentación](docs/README.md): por dónde empezar según lo que quieras hacer, también para instalar con ayuda de un agente.
 - [Operación e instalación](docs/operations.md): app, CLI, discos y recuperación.
 - [Desarrollo](docs/development.md) · [Contratos entre apps](docs/contracts/README.md) · [AGENTS](AGENTS.md) para agentes de código.
-- [Plan de trabajo](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) e historia, en la bitácora privada. Con acceso a la coordinación de la suite, consulta el `SUITE.local.md` de tu checkout.
+- El plan de trabajo y la historia de las entregas viven fuera de este repo. Con acceso a la coordinación de la suite, consulta el `SUITE.local.md` de tu checkout.
 
 ## Licencia
 

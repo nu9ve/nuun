@@ -1,6 +1,6 @@
 # Desarrollo, modularidad y continuidad
 
-Lee [CONTEXT](CONTEXT.md) y [STATUS](STATUS.md) antes de cambiar código. [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md) fija prioridades; esta página describe cómo trabajar. No volver a auditar todos los repos para una mejora pequeña.
+Lee [CONTEXT](CONTEXT.md) y [STATUS](STATUS.md) antes de cambiar código. El plan fija prioridades; esta página describe cómo trabajar. No volver a auditar todos los repos para una mejora pequeña.
 
 ## Dónde implementar cada cambio
 

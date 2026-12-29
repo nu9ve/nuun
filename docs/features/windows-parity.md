@@ -1,6 +1,6 @@
 # Windows a la par de la Mac
 
-Estado (27 dic): **0.1.0.3 instalada y en uso en el PC; 0.1.0.5 armada, sin instalar.** Las fases W0 a W7 están escritas, las pruebas de Rust y C# pasan y casi todo se vio en QA con datos inventados. **Falta probarlo con equipo real:** una SD, un disco USB, un Launchpad y un puente de luces. El estado por fase está en el [§0](#0-estado-por-fase-lotes-1-a-3). Los §1 a §3 son la línea base de antes del lote 1. El documento dice cómo es hoy la app de Mac, qué tiene el cliente de Windows y en qué orden cerrar la diferencia, una pieza a la vez. Las reglas de plataforma están en [apps de Windows v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) y la guía en [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md). El estado con evidencia, en [STATUS](../STATUS.md#por-área), y la prioridad entre áreas, en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md).
+Estado (27 dic): **0.1.0.3 instalada y en uso en el PC; 0.1.0.5 armada, sin instalar.** Las fases W0 a W7 están escritas, las pruebas de Rust y C# pasan y casi todo se vio en QA con datos inventados. **Falta probarlo con equipo real:** una SD, un disco USB, un Launchpad y un puente de luces. El estado por fase está en el [§0](#0-estado-por-fase-lotes-1-a-3). Los §1 a §3 son la línea base de antes del lote 1. El documento dice cómo es hoy la app de Mac, qué tiene el cliente de Windows y en qué orden cerrar la diferencia, una pieza a la vez. Las reglas de plataforma están en [apps de Windows v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) y la guía en [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md). El estado con evidencia, en [STATUS](../STATUS.md#por-área), y la prioridad entre áreas, en el plan.
 
 **Principio.** El objetivo es la paridad en **capacidades, flujos y calidad de interacción**: cada pantalla de Mac tiene su par en Windows, con los mismos nombres, el mismo orden y las mismas acciones. El chrome sigue al sistema (`TitleBar`, botones de ventana a la derecha, Explorador, Papelera de reciclaje). La lógica no se reescribe en C#: si Windows necesita algo, va al motor y la Mac lo hereda (`windows-app-v1` §0).
 
@@ -278,7 +278,7 @@ Cada fase cierra con su criterio. Ninguna toca media real: pruebas en raíces te
    - usar `OneShotWorker` del core (Job Object, `NUUN_CANCEL_FILE` y `TerminateJobObject` tras el plazo de gracia);
    - adoptar `EngineEnvelope` y `EngineException` en vez del sobre propio.
 
-   Ya estaba en el PLAN como «`OneShotWorker`».
+   Ya estaba en el plan como «`OneShotWorker`».
 6. **Al core**, como nota para su sesión:
    - la fila de nüün en `windows-app-v1` §0 y en la guía §1 sigue diciendo Python o maqueta.
 
@@ -323,7 +323,7 @@ Cada fase cierra con su criterio. Ninguna toca media real: pruebas en raíces te
 4. Expulsar. Primero en el motor (`eject_card` en el backend de Windows); después, «Expulsar SD» en Fuente y en Resultado.
 5. Detectar el montaje de una tarjeta y abrir el compacto, si Ajustes → Ingreso lo pide.
 6. Actividad completa con `dismiss_job`, y Archivos con `deliver_work`, `restore`, `handoff` y `set_work_state`.
-7. **Pasos 4 y 5 de la fase A** (ya en el PLAN):
+7. **Pasos 4 y 5 de la fase A** (ya en el plan):
    - corrida física con una SD y un disco USB reales;
    - confirmación de limpieza de cámara;
    - progreso en la barra de tareas;

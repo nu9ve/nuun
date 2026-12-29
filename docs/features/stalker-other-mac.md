@@ -1,6 +1,6 @@
 # devyat de otra Mac
 
-Estado: **E2 en uso** (23 dic 2026: la persona trajo 4 grabaciones reales de la M4; las Macs se conectan por la cuenta, [§9](#9-conectar-las-macs-y-verlas-en-inicio-22-dic)): la M4 ofrece, la M1 ve «Capturas en la M4», planea, trae por el canal con relectura y SHA-256, y deja el recibo con el origen. **E3 en código** (27 dic, probado sólo con archivos de prueba; instalado en las dos Macs, sin usar): la M4 libera su original con ese recibo ([§12](#12-liberar-en-la-m4-e3-27-dic)). Lo que toca a la suite (el canal entre agentes y la regla de mover) está en [Mover entre máquinas](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md). Aquí va lo de nüün. El orden está en el [PLAN](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/PLAN.md#siguiente-en-orden-2026-12-17). Lo que quedó en el código está en [§8](#8-lo-que-quedó-en-e2-18-dic).
+Estado: **E2 en uso** (23 dic 2026: la persona trajo 4 grabaciones reales de la M4; las Macs se conectan por la cuenta, [§9](#9-conectar-las-macs-y-verlas-en-inicio-22-dic)): la M4 ofrece, la M1 ve «Capturas en la M4», planea, trae por el canal con relectura y SHA-256, y deja el recibo con el origen. **E3 en código** (27 dic, probado sólo con archivos de prueba; instalado en las dos Macs, sin usar): la M4 libera su original con ese recibo ([§12](#12-liberar-en-la-m4-e3-27-dic)). Lo que toca a la suite (el canal entre agentes y la regla de mover) está en Mover entre máquinas. Aquí va lo de nüün. El orden está en el plan. Lo que quedó en el código está en [§8](#8-lo-que-quedó-en-e2-18-dic).
 
 ## 1. Lo que pidió y decidió el usuario
 
@@ -43,9 +43,9 @@ libera el original con su diario (Mover)
 
 ### 4.1 Ofrecer (M4)
 
-- Al terminar una sesión, y al abrir nüün, nüün de la M4 publica una **oferta** por sesión `completed` sin archivar: la raíz del bundle, cada archivo con su ruta, bytes y fecha, y el `manifest_sha256` ([`link_offer`](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md#3-el-canal-local--nu9ve-link-v1-core-contrato-nuevo)).
+- Al terminar una sesión, y al abrir nüün, nüün de la M4 publica una **oferta** por sesión `completed` sin archivar: la raíz del bundle, cada archivo con su ruta, bytes y fecha, y el `manifest_sha256`.
 - Si la app no está abierta, el agente lanza `nuun-engine serve` desde el registro de instalaciones, como ya hacen Clipper, Kyū y devyat.
-- La oferta lleva el título y la sugerencia de proyecto del manifiesto. El canal sólo habla con pares emparejados, y son máquinas de la misma persona (decisión de lo personal en [varias máquinas §6.5](https://github.com/nu9ve/inner-core/blob/main/docs/suite-devices.md#lo-personal-y-el-análisis-de-todas-tus-máquinas): verlo en todas sus máquinas es la decisión que la persona toma al emparejar).
+- La oferta lleva el título y la sugerencia de proyecto del manifiesto. El canal sólo habla con pares emparejados, y son máquinas de la misma persona (decisión de lo personal en varias máquinas §6.5: verlo en todas sus máquinas es la decisión que la persona toma al emparejar).
 
 ### 4.2 Ver y decidir (M1)
 
@@ -73,7 +73,7 @@ libera el original con su diario (Mover)
 
 ### 4.5 Mover: liberar en la M4
 
-Con la regla nueva de la suite ([mover §5](https://github.com/nu9ve/inner-core/blob/main/docs/mover-entre-maquinas-next.md#5-mover-la-regla-nueva)), nüün de la M4:
+Con la regla nueva de la suite, nüün de la M4:
 
 1. Lee el recibo firmado de la M1 (par emparejado y no revocado).
 2. Comprueba que cubra **todos** los destinos requeridos y que los SHA-256 sean los que sirvió.
@@ -88,7 +88,7 @@ Mover no pide otra confirmación en la M4: la confirmación fue «Mover» en la 
 | Repo | Trabajo |
 | --- | --- |
 | **core** | `nu9ve-link-v1` y el canal en el agente: Bonjour, TLS entre emparejados, `offers`, `fetch` por rangos, `exchange` y la entrega al motor local (E1) |
-| **inner-core** | La regla de liberar con el recibo de un par, ya decidida. Falta la [pregunta 143](https://github.com/nu9ve/inner-core/blob/main/docs/preguntas.md) (si la aprobación en la cuenta basta para ser par) |
+| **inner-core** | La regla de liberar con el recibo de un par, ya decidida. Falta la pregunta 143 (si la aprobación en la cuenta basta para ser par) |
 | **cloud, auth** | Nada para la red local. Después: la huella del canal en el registro de dispositivos y el relé cifrado |
 | **nüün** | Ofertas de capturas, «Capturas en otra Mac» en Inicio, la fuente `remote_capture`, el recibo con origen y Mover (E2 y E3) |
 | **devyat** | Nada. Sólo grabar en el SSD mientras tanto (§3) |

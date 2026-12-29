@@ -20,5 +20,3 @@ Usar `nuun-engine rpc` con el sobre `{id, method, params}`.
 | `suite_resolve_volume` | `root`, `volume_id` y `serial` observados, `decision` (`same` o `copy`) |
 | `suite_publish_index` | `root` de un destino local registrado, `include_personal: true` |
 | `suite_adopt_volume` | `root`, opcional `include_index: true` para obtener también el documento |
-
-[Estado y validación física](https://github.com/nu9ve/bitacora/blob/main/apps/nuun/releases/status-log-2026-11-22_2026-12-08.md#identidad-portable-f0--2026-11-22).

@@ -182,7 +182,7 @@ Los archivos y sus huellas los da `clipper library transcripts-cached --files` (
 
 | Pedido | Qué falta | Dónde empieza |
 | --- | --- | --- |
-| Ofrecer grabaciones con nüün cerrada | Que el agente despierte el motor (`serve`) para responder. El [rumbo](https://github.com/nu9ve/inner-core/blob/main/docs/projects-pages-flows-next.md) ya permite lanzarlo con autorización | Core, agente |
+| Ofrecer grabaciones con nüün cerrada | Que el agente despierte el motor (`serve`) para responder. El rumbo ya permite lanzarlo con autorización | Core, agente |
 | Notas dentro de «Poner al día» | **Instalado en la M1 (26 dic):** la ficha «Notas · N» abre la Bandeja en [modo revisión](product-flows.md#revisar-notas) | nüün |
 | Traer, bajar o subir repos desde el teléfono | [P2](code-projects.md#8-hacia-navi-y-las-otras-máquinas): pedidos desde Navi, con confirmación en la Mac | Navi y nüün, después de P1 |
 
