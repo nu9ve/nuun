@@ -1,0 +1,28 @@
+[package]
+name = "nu9ve-json"
+description = "Canonical JSON byte-compatible with CPython's json.dumps, digests, ids and the suite's error envelope (contracts/nu9ve-json-v1.md)"
+edition = "2024"
+rust-version = "1.89"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Mínimos que las apps ya tienen en su Cargo.lock; el Cargo.lock de este workspace fija la versión exacta que
+# se prueba aquí. Subir uno es un cambio de este crate en su propio commit.
+[dependencies]
+# Value como modelo de datos y lector de texto JSON. Con `float_roundtrip`, que redondea cada decimal al double
+# más cercano, como CPython: sin él, uno de cada diez decimales de 16 o 17 cifras se lee cambiado y su digest no
+# es el de la regla (§1, tests/roundtrip.rs). Sin `arbitrary_precision`: los límites que deja están en §8.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+# SHA-256 del digest. RustCrypto, MIT o Apache-2.0.
+sha2 = "0.10.9"
+
+# Ids aleatorios del generador del sistema (BCryptGenRandom); /dev/urandom en los demás. Sin uuid ni getrandom.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }

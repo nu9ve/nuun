@@ -1,0 +1,6 @@
+/* English for the flow editor on Windows (Nuun/Pages/Flows/, Nuun.Core/Flows/, Ingreso's «Flujo»).
+   Only what the Mac's Localizable.strings does not already say the same way. See Nuun.Core/Localization/Loc.cs. */
+
+"Opciones del flujo" = "Flow options";
+"Un disco que este PC no conoce" = "A disk this PC does not know";
+"Leyendo la receta" = "Reading the recipe";

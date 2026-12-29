@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSIX de nüün para Windows. origen: nove apps/windows/Package/AppxManifest.template.xml.
+     Marcadores: {{VERSION}} (Version de Directory.Build.props + una revisión que sólo sube) y {{PUBLISHER}} (el
+     sujeto del certificado de desarrollo); los llena scripts/windows/package-msix.ps1, que se niega a empaquetar con
+     un marcador sin llenar.
+     Declara lo de sistema (windows-app-v1 §8): el protocolo nuun:// (lo usa el MCP, como ShowInApp.swift) y el
+     activador COM de los avisos (AppNotificationManager), para que un clic abra nüün en el lugar exacto aunque esté
+     cerrada. Sin paquete, la app registra nuun:// por usuario al abrir (Platform\ProtocolRegistration.cs) y con
+     paquete no lo toca. Los íconos por variante (Bender, Original) van dentro como Assets\icons\<variante>\app.ico;
+     los mosaicos de Inicio son los PNG de Assets. La StartupTask «NuunStartup» abre nüün al iniciar sesión, oculta,
+     sólo si la persona la enciende. El alias nuun-engine.exe deja que devyat y Kyū lancen el motor; el host por
+     usuario en segundo plano es el paso siguiente. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  IgnorableNamespaces="uap uap5 rescap desktop desktop6 com">
+
+  <Identity Name="app.nu9ve.media" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>nüün</DisplayName>
+    <PublisherDisplayName>nu9ve</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Una multiherramienta para creadores: ingresar, respaldar y preparar media.</Description>
+    <!-- Preferences and, later, the catalog live in the real %LOCALAPPDATA%\nuun so they survive
+         uninstall/reinstall (windows-app-v1 §9); deleting them is an explicit user action. -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="es-MX" />
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <!-- Same identifier as the Mac bundle (CFBundleIdentifier app.nu9ve.media), per PLAN «nombre interno». -->
+    <Application Id="Nuun" Executable="Nuun.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="nüün"
+        Description="Una multiherramienta para creadores: ingresar, respaldar y preparar media."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- nuun://show?view=…: the MCP's show_in_app and any link (nu9ve-mcp-v1 §2, docs/mcp.md). The app reads it
+             as a Protocol activation; a running nüün gets it through its single-instance redirect. -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="nuun">
+            <uap:DisplayName>nüün</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+        <!-- Notices (nu9ve-notifications-v1): the click starts nüün through this COM class when it is closed. The CLSID is
+             nüün's own and stays the same across versions. -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="645AB296-3CFF-4A3F-BBCF-D5943622BA0D" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="Nuun.exe" DisplayName="nüün" Arguments="----AppNotificationActivated:">
+              <com:Class Id="645AB296-3CFF-4A3F-BBCF-D5943622BA0D" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <!-- Al iniciar sesión (windows-app-v1 §8): declarada apagada; sólo Ajustes › Apariencia la enciende
+             (Platform\LoginStartup.cs) y Windows la quita al desinstalar. nüün arranca oculta en el área de
+             notificación, como la Mac con su opción background. -->
+        <uap5:Extension Category="windows.startupTask" Executable="Nuun.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="NuunStartup" Enabled="false" DisplayName="nüün" />
+        </uap5:Extension>
+        <!-- El motor, para las demás apps de la suite (nu9ve-registry-v1 §10.6): sin un alias declarado Windows niega
+             lanzar un programa del paquete desde fuera. Lo hallan por installed\nuun.json (Platform\InstalledRegistration.cs)
+             y lo lanzan por su ruta; el alias también lo deja a mano en una terminal. -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="engine\nuun-engine.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="nuun-engine.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

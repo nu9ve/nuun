@@ -1,0 +1,59 @@
+[package]
+name = "nuun-media"
+description = "nüün's media domain in Rust: read-only catalog, volume rules and source cards (port of media/catalog.py and media/volumes.py)"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nu9ve-json.workspace = true
+nu9ve-volumes.workspace = true
+# The suite agent's own rules (nu9ve-agent-v1): its folder, whether `agent.json` is valid.
+nu9ve-mcp.workspace = true
+# profiles.json (nu9ve-profile-v1): qué perfiles hay y en qué apps; nüün sólo escribe su clave `nuun`.
+nu9ve-profiles.workspace = true
+# Escaneos de acumulados: un archivo por escaneo, escrito de forma atómica.
+nu9ve-fs.workspace = true
+nuun-recipe = { path = "../nuun-recipe" }
+nu9ve-time.workspace = true
+# The record of a long action (nu9ve-action-v1): action.rs keeps it in the catalog through its Store.
+nu9ve-progress.workspace = true
+# ffprobe con plazo (layout.rs `probe`); la lectura del JSON sigue siendo la de nüün, que decide los nombres.
+nu9ve-probe.workspace = true
+# Elementos de la suite (nu9ve-items-v1): los enlaces de nüün son `link`, sus anotaciones `annotation`, y la
+# Bandeja junta las carpetas de todas las apps (items.rs).
+nu9ve-items.workspace = true
+# Stalker de otra Mac (docs/features/stalker-other-mac.md): ofertas, `fetch` y el registro del agente (link.rs).
+nu9ve-link.workspace = true
+nu9ve-ipc.workspace = true
+# La foto de los proyectos (nu9ve-projects-v1): la clave de un remoto y el validador (code_projects.rs).
+nu9ve-projects.workspace = true
+sha2.workspace = true
+serde_json.workspace = true
+# The catalog is SQLite (media/catalog.py). `bundled`: the same version on every OS, as nove does.
+rusqlite.workspace = true
+quick-xml.workspace = true
+# closure.py names (`delivery_title`, vertical suffixes, dates in a name) are regular expressions in Python.
+regex.workspace = true
+
+# storage_index.py `_alive`: whether a scan's process still runs (`kill(pid, 0)`).
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+# Cooperative cancellation of one-shot workers through a named event (interrupt.rs), as nove signals its host;
+# safe removal of a card (volumes/eject.rs) and the disk index walk (storage/write.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+# Fake disks from a manifest in the catalog's folder, for other apps' integration tests (tests/nuun_fixture.py).
+# Never in the app: scripts/build_media_app.py builds without features.
+fixture = []
+
+[lints]
+workspace = true

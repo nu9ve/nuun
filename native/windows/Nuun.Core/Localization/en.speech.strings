@@ -1,0 +1,22 @@
+/* English for Biblioteca → Lo dicho on Windows (Nuun/Pages/Library/SpeechPage.cs, SpeechStore.cs, Nuun.Core/Library/Speech.cs).
+   Only what the Mac's Localizable.strings does not already say the same way. See Nuun.Core/Localization/Loc.cs. */
+
+/* ----- Resultados ----- */
+"{0} video" = "{0} video";
+"{0} veces" = "{0} times";
+"{0} o {1}" = "{0} or {1}";
+"Mostrar más" = "Show more";
+"Todavía no hay videos transcritos en los que buscar." = "There are no transcribed videos to search yet.";
+"Todavía no hay notas en las que buscar." = "There are no notes to search yet.";
+
+/* ----- Clipper y el índice ----- */
+"Sólo se busca en lo que Clipper ya transcribió. El índice se queda en este PC." = "Only what Clipper has already transcribed is searched. The index stays on this PC.";
+"Los videos los transcribe Clipper, que no está en este PC. Tus notas se podrán buscar aquí en cuanto tengas alguna." = "Videos are transcribed by Clipper, which is not on this PC. Your notes can be searched here as soon as you have one.";
+"En este PC no está Clipper, que transcribe los videos: por ahora se busca en tus notas." = "Clipper, which transcribes videos, is not on this PC: for now, your notes are searched.";
+"En este PC no está Clipper: de lo nuevo sólo se suma lo que ya esté transcrito en el respaldo." = "Clipper is not on this PC: of what is new, only what is already transcribed in the backup is added.";
+"El motor de esta instalación todavía no busca en lo dicho. Actualiza nüün para usarlo." = "This installation's engine cannot search what was said yet. Update nüün to use it.";
+"Ese video ya no está en lo leído; busca de nuevo." = "That video is no longer in what was read; search again.";
+
+/* ----- El video ----- */
+"Este PC no puede mostrar la imagen de este video; sólo se oye. Suele faltar la extensión de video HEVC de Windows." = "This PC cannot show this video's picture; you can only hear it. Windows' HEVC video extension is usually what is missing.";
+"El video se soltó para que su disco pueda salir. Si se queda, vuelve en un momento." = "The video was let go so its disk can leave. If the disk stays, the video comes back in a moment.";

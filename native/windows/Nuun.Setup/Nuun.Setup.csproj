@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- El Setup de nüün con identidad (windows-app-v1 §9): un tablero de andén. La ventana, las páginas, el sonido y la
+       instalación son de la suite (Nu9ve.Stage); aquí van la escena, los textos y el arte, que sale de Arte/.
+       scripts/windows/package-msix.ps1 le pega el paquete y queda un solo NuunSetup.exe (SetupPayload.targets).
+       Compilado solo es una demostración rotulada que no escribe nada. -->
+  <PropertyGroup>
+    <NuunIcons Condition="'$(NuunIcons)' == ''">$(MSBuildThisFileDirectory)..\..\..\build\icons\nuun</NuunIcons>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Nuun.Setup</RootNamespace>
+    <AssemblyName>NuunSetup</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>$(NuunIcons)\bender\app.ico</ApplicationIcon>
+    <ApplicationIcon Condition="!Exists('$(NuunIcons)\bender\app.ico')">Assets\nuun.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <Import Project="..\..\..\vendor\nu9ve-core\windows\Nu9ve.Stage\SetupPayload.targets" />
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\vendor\nu9ve-core\windows\Nu9ve.Stage\Nu9ve.Stage.csproj" />
+    <!-- El tema de fábrica de nüün (NuunTheme), para guardar el estilo elegido. -->
+    <ProjectReference Include="..\Nuun.Core\Nuun.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Los íconos generados, en todos sus tamaños. -->
+    <Content Include="$(NuunIcons)\bender\app.ico;$(NuunIcons)\original\app.ico" Condition="Exists('$(NuunIcons)\bender\app.ico')"
+             Link="Assets\icons\$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(FullPath)'))))\app.ico"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Remove="Arte\**" />
+  </ItemGroup>
+</Project>

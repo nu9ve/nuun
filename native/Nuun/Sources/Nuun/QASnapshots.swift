@@ -1,0 +1,762 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+import NuMacShell
+import Nu9veLights
+import NuunCore
+import Nu9veSurface
+import Nu9veTheme
+
+/// Debug-only checks of behavior that need the running app: window levels, the title bar, full screen, the window's
+/// shape and size in every skin, and whole flows against a fixture-only engine. Each one prints its verdict and quits;
+/// they open real windows and take the focus. Pictures of the screens are the catalog's (QAScreens.swift).
+@MainActor enum QASnapshots {
+    static func run(_ delegate: AppDelegate) -> Bool {
+        let arguments = CommandLine.arguments
+        if let index = arguments.firstIndex(of: "--qa-mission-import"), index + 1 < arguments.count {
+            Task { await missionImport(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-ingest-choices"), index + 1 < arguments.count {
+            Task { await ingestChoices(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if arguments.contains("--qa-window-levels") {
+            Task { await windowLevels(delegate) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-simple"), index + 1 < arguments.count {
+            Task { await simpleIngest(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-closeout"), index + 1 < arguments.count {
+            Task { await projectCloseout(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-ingest"), index + 1 < arguments.count {
+            Task { await ingest(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-skins"), index + 1 < arguments.count {
+            Task { await skins(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if arguments.contains("--qa-titlebar") {
+            Task { await titleBar(delegate) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-finals"), index + 1 < arguments.count {
+            Task { await finalsRoute(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if let index = arguments.firstIndex(of: "--qa-projects"), index + 1 < arguments.count {
+            Task { await projects(delegate, URL(fileURLWithPath: arguments[index + 1])) }
+            return true
+        }
+        if arguments.contains("--qa-fullscreen") {
+            Task { await fullscreen(delegate) }
+            return true
+        }
+        return false
+    }
+
+    /// Exercise actual AppKit windows, including losing key status and reopening after close.
+    static func windowLevels(_ delegate: AppDelegate) async {
+        let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
+                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        var passed = true
+        for mode: WindowMode in [.compact, .selection, .full, .compact] {
+            delegate.present(mode)
+            other.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(for: .milliseconds(150))
+            let window = delegate.window!
+            let expected: NSWindow.Level = mode == .compact ? .floating : .normal
+            let valid = window.level == expected && window.isVisible && !window.hidesOnDeactivate
+            passed = passed && valid
+            print("QA window mode=\(mode) level=\(window.level.rawValue) expected=\(expected.rawValue) visible=\(window.isVisible) OK=\(valid)")
+        }
+        delegate.window?.performClose(nil)
+        passed = passed && delegate.window?.isVisible == false && delegate.window?.level == .normal
+        delegate.showImporter()
+        passed = passed && delegate.window?.isVisible == true && delegate.window?.level == .floating
+        print("QA window close/reopen OK=\(passed)")
+        other.close()
+        print("QA window levels \(passed ? "OK" : "FAILED")")
+        NSApp.terminate(nil)
+    }
+
+    static func ingestChoices(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var passed = model.copyChoice == "all"
+        model.copyChoice = "none"
+        model.newIngest()
+        passed = passed && model.copyChoice == "all"
+        model.copyChoice = "none"
+        model.prepareSource(folder.appendingPathComponent("fixture-card").path, kind: "card")
+        passed = passed && model.copyChoice == "all"
+        QADemo.show(model)
+        model.sessionProjects = ["proyecto-de-esta-sesion"]
+        // The engine's picks put this window's names right after the pinned ones.
+        let picks = await model.projectPicks(query: "", prefer: model.contextProjectNames, limit: 10)
+        passed = passed && picks.projects.contains { $0["project"].string == "proyecto-de-esta-sesion" }
+        model.project = "buscando baches con el dron"
+        if let name = try? await model.reader?.call("project_preview", ["name": .string(model.project)]) {
+            passed = passed && name["name"].string == "buscando-baches-con-el-dron"
+        } else { passed = false }
+        delegate.present(.compact)
+        model.route = .ingest; model.ingestStep = .content
+        await render(IngestFlow(model: model), size: NSSize(width: 440, height: 660), to: folder.appendingPathComponent("input.png"), visible: true)
+        // Deliberately no plan: the destinations must remain visible before preparing one.
+        model.copyChoice = "all"; model.ingestStep = .review; model.plan = nil
+        model.activeScope = .settings  // suppress automatic plan preparation in this presentation-only fixture
+        await render(IngestFlow(model: model), size: NSSize(width: 440, height: 660), to: folder.appendingPathComponent("flow.png"), visible: true)
+        model.activeScope = nil
+        let handycam = folder.appendingPathComponent("fixture-handycam")
+        model.sourceCards = [.object(["path": .string(handycam.path), "name": .string("NO NAME"),
+            "hint": .object(["family": .string("sony"), "recommendation": .string("sony_format_in_camera"),
+                             "device": .object(["model": .string("DCR-SR42")])])])]
+        model.useCard(handycam.path)
+        model.units = [DraftUnit(id: "M2U01204", paths: ["M2U01204.MPG"], category: "video",
+                                 detectedCamera: "Sony Handycam DCR-SR42", convertsHandycamMovie: true)]
+        model.loadedSourceKey = model.sourceKey
+        passed = passed && model.isHandycamHDD && model.noWork && !model.cleanup && !model.canPrepareFlow
+        passed = passed && model.units.first?.previewPath == "M2U01204.MPG" && model.units.first?.isSupport == false
+        delegate.present(.full)
+        model.volumes = [.object(["id": .string("a"), "name": .string("QA-MEDIA"), "role": .string("archive"), "online": .bool(true), "free": .number(1.8e12)])]
+        model.archive = "a"
+        model.ingestStep = .content
+        await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("handycam-input.png"))
+        model.ingestFromSaveAll = true
+        model.ingestStep = .destinations
+        await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("handycam-flow.png"))
+        model.project = "prueba-handycam"
+        model.archive = "a"
+        passed = passed && model.canPrepareFlow
+        model.ingestStep = .content
+        model.project = ""
+        let oldInputRequest = model.ingestInputRequest
+        model.nextStep()
+        passed = passed && model.ingestStep == .content && !model.canAdvanceIngest
+            && model.ingestInputRequest == oldInputRequest + 1
+        model.project = "prueba-handycam"
+        model.nextStep()
+        passed = passed && model.ingestStep == .destinations
+        // Drone stills that wait for the flight app's export: first with an empty inbox, then once one lands.
+        model.ingestFromSaveAll = false
+        model.units = (1...2).map { DraftUnit(id: "DJI_000\($0)", paths: ["DCIM/100MEDIA/DJI_000\($0).JPG"], category: "image",
+                                              detectedCamera: "DJI Mavic Air 2", deviceCategory: "dji-drone",
+                                              missionState: "pending_export", missionLikely: true) }
+        model.cleanup = true
+        model.copyChoice = "none"
+        passed = passed && model.waitsForMissionExport && !model.canPrepareFlow
+        model.cleanup = false
+        passed = passed && model.canPrepareFlow
+        model.cleanup = true
+        model.missionInbox = .object(["archive": .string("a"), "files": .array([])])
+        model.ingestStep = .content
+        await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("drone-waiting-export.png"))
+        model.missionInbox = .object(["archive": .string("a"), "files": .array([.object(["state": .string("new"), "name": .string("JSON-qa.json")])])])
+        passed = passed && model.pendingMissionExports.count == 1
+        await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("drone-export-found.png"))
+        print("QA ingest choices \(passed ? "OK" : "FAILED")")
+        NSApp.terminate(nil)
+    }
+
+    static func render<V: View>(_ view: V, size: NSSize, to url: URL, visible: Bool = false) async {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: view.modifier(CreatorAppearance()).frame(width: size.width, height: size.height))
+        host.frame = NSRect(origin: .zero, size: size)
+        window.contentView = host
+        if visible { window.orderFront(nil) }
+        defer { window.orderOut(nil) }
+        for _ in 0..<12 { host.layoutSubtreeIfNeeded(); try? await Task.sleep(for: .milliseconds(150)) }
+        // The PNG is the core's (ShellSnapshot, 2026-12-08); the settling above stays nüün's: its views load async.
+        try? ShellSnapshot.capture(window, to: url)
+    }
+
+    /// Real engine behind a fixture-only RPC: no personal disks, catalog or editor is a test input.
+    static func simpleIngest(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        func wait(_ label: String, _ condition: @MainActor () -> Bool) async -> Bool {
+            for _ in 0..<300 { if condition() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            print("QA simple FAILED \(label) error=\(model.error)"); return false
+        }
+        do {
+            let card = folder.appendingPathComponent("card")
+            for (name, bytes) in [("PRIVATE/M4ROOT/CLIP/C0001.MP4", Data(repeating: 7, count: 4 * 1024 * 1024)), ("AVF_INFO/AVIN0001.BNP", Data(repeating: 1, count: 8192))] {
+                let path = card.appendingPathComponent(name)
+                try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try bytes.write(to: path)
+            }
+            try? await Task.sleep(for: .seconds(1))
+            await model.refresh()
+            model.route = .ingest; model.presentation = .full
+            model.prepareSource(card.path, kind: "card"); model.copyChoice = "all"; model.cleanup = true; model.project = ""
+            model.goToStep(.content)
+            guard await wait("inspect", { model.contentLoaded && !model.discoveryLoading }) else { NSApp.terminate(nil); return }
+            model.gridSelection = Set(model.units.filter { !$0.isSupport }.map(\.id))
+            model.updateTargets { $0.project = "proyecto-demo" }
+            guard model.projectIsReady, model.planBlockers.isEmpty else { print("QA simple FAILED assignments"); NSApp.terminate(nil); return }
+            await render(MainView(model: model), size: NSSize(width: 1180, height: 860), to: folder.appendingPathComponent("input-full.png"))
+            model.presentation = .compact
+            await render(WindowRoot(model: model), size: NSSize(width: 440, height: 700), to: folder.appendingPathComponent("input-compact.png"))
+            model.presentation = .full; model.goToStep(.destinations)
+            await render(MainView(model: model), size: NSSize(width: 1180, height: 860), to: folder.appendingPathComponent("flow-full.png"))
+            guard await wait("automatic plan", { !model.busy && model.plan != nil }) else { NSApp.terminate(nil); return }
+            print("QA simple plan batchEmpty=\(model.project.isEmpty) units=\(model.plan!["units"].array.count) support=\(model.plan!["units"].array.filter { $0["support"].bool }.count) confirmationRemoved=true")
+            model.presentation = .compact
+            await render(WindowRoot(model: model), size: NSSize(width: 440, height: 700), to: folder.appendingPathComponent("flow-compact.png"))
+            // Authorized product capture: actual native app window, fixture plan, collapsed paths.
+            delegate.present(.compact)
+            if let window = delegate.window {
+                window.setContentSize(NSSize(width: 440, height: 700))
+                try? await Task.sleep(for: .milliseconds(700))
+                try ShellSnapshot.capture(window, to: folder.appendingPathComponent("product-compact.png"))
+            }
+            let stalker = folder.appendingPathComponent("stalker-demo")
+            for index in 0..<2 {
+                let bundle = stalker.appendingPathComponent("Sesion-\(index).stalker")
+                try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+                let manifest: [String: Any] = ["producer": "stalker", "schemaVersion": 3, "status": "completed", "sessionID": UUID().uuidString,
+                    "createdAt": "2026-11-05T12:00:00Z", "duration": ["value": 90, "timescale": 1], "tracks": [["relativePath": "screen.mov"]]]
+                try JSONSerialization.data(withJSONObject: manifest).write(to: bundle.appendingPathComponent("manifest.json"))
+                try Data([1, 2, 3]).write(to: bundle.appendingPathComponent("screen.mov"))
+            }
+            model.prepareSource(stalker.path, kind: "stalker"); model.goToStep(.content)
+            guard await wait("stalker inspection", { model.contentLoaded && !model.discoveryLoading }) else { NSApp.terminate(nil); return }
+            for index in model.units.indices { model.units[index].project = "pantalla-demo-\(index)" }
+            model.reviewPlan()
+            guard await wait("stalker plan", { !model.busy && model.plan != nil }) else { NSApp.terminate(nil); return }
+            await render(PlanReview(model: model), size: NSSize(width: 820, height: 600), to: folder.appendingPathComponent("stalker-grouped.png"))
+            guard model.plan!["units"].array.count == 2 else { print("QA simple FAILED bundle grouping"); NSApp.terminate(nil); return }
+            model.restoreIngestDraft(card.path); model.goToStep(.review)
+            model.apply()
+            guard await wait("apply", { !model.busy && model.lastResult != nil }) else { NSApp.terminate(nil); return }
+            let sonyJob = model.lastResult!["id"].string
+            print("QA simple result=\(model.lastResult!["state"].string) global=\(model.lastResult!["progress"]["global_fraction"].double) indexKept=\(FileManager.default.fileExists(atPath: card.appendingPathComponent("AVF_INFO/AVIN0001.BNP").path))")
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !model.busy && model.ingestStep == .run && model.plan == nil else { print("QA simple FAILED result auto-planned"); NSApp.terminate(nil); return }
+            var opened = 0
+            model.openImporter = { opened += 1 }
+            model.mountChanged(arrival: card.path)
+            guard await wait("popup after completed job", { opened == 1 }) else { NSApp.terminate(nil); return }
+            guard model.units.isEmpty && !model.discoveryLoading else { print("QA simple FAILED automatic deep scan"); NSApp.terminate(nil); return }
+            guard await wait("Sony indexes unchanged", {
+                model.jobs.contains { $0["id"].string == sonyJob && $0["state"].string == "camera_action_required" && $0["sony_card_check"].string == "waiting_camera" }
+            }) else { NSApp.terminate(nil); return }
+            model.project = "borrador-previo"
+            let second = folder.appendingPathComponent("card2")
+            try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
+            model.mountChanged(arrival: second.path)
+            guard await wait("second card", { opened == 2 }) else { NSApp.terminate(nil); return }
+            guard model.ingestDrafts[card.path]?.project == "borrador-previo" else { print("QA simple FAILED lost draft"); NSApp.terminate(nil); return }
+            model.restoreIngestDraft(card.path)
+            guard model.project == "borrador-previo" else { print("QA simple FAILED restore"); NSApp.terminate(nil); return }
+            model.activeScope = .ingest; model.mountChanged(arrival: second.path)
+            try? await Task.sleep(for: .seconds(1))
+            guard opened == 2 else { print("QA simple FAILED interrupted job"); NSApp.terminate(nil); return }
+            model.activeScope = nil
+            let newClip = Data(repeating: 9, count: 4 * 1024 * 1024)
+            let reusedPath = card.appendingPathComponent("PRIVATE/M4ROOT/CLIP/C0001.MP4")
+            try newClip.write(to: reusedPath)
+            try Data([4, 5, 6]).write(to: card.appendingPathComponent("AVF_INFO/AVIN0001.BNP"))
+            model.mountChanged(arrival: card.path)
+            guard await wait("Sony auto-reconciled", {
+                model.jobs.contains { $0["id"].string == sonyJob && $0["state"].string == "completed" && $0["sony_card_check"].string == "ready" }
+            }), try Data(contentsOf: reusedPath) == newClip else {
+                print("QA simple FAILED Sony recording reuse"); NSApp.terminate(nil); return
+            }
+            print("QA simple Sony auto-reconciled, new recording kept")
+            delegate.present(.full)
+            if let window = delegate.window, let bar = window.toolbar?.items.first?.view {
+                for width in [760.0, 1180.0, 1600.0] {
+                    window.setContentSize(NSSize(width: width, height: 820))
+                    try? await Task.sleep(for: .milliseconds(500))
+                    let error = abs(model.titlebarCenter + bar.convert(.zero, to: nil).x - window.contentLayoutRect.width / 2)
+                    print("QA simple toolbar width=\(width) centerError=\(error)")
+                    guard error < 1 else { print("QA simple FAILED centering"); NSApp.terminate(nil); return }
+                }
+                window.toggleFullScreen(nil)
+                try? await Task.sleep(for: .seconds(2))
+                if let barWindow = bar.window {
+                    let error = abs(model.titlebarCenter + bar.convert(.zero, to: nil).x - barWindow.contentLayoutRect.width / 2)
+                    print("QA simple fullscreen=\(window.styleMask.contains(.fullScreen)) centerError=\(error)")
+                    guard error < 1 else { print("QA simple FAILED fullscreen centering"); NSApp.terminate(nil); return }
+                }
+                window.toggleFullScreen(nil)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            print("QA simple OK")
+        } catch { print("QA simple FAILED \(error)") }
+        NSApp.terminate(nil)
+    }
+
+    /// Seeded disposable catalog + fixture-volume RPC; exercises the same model actions as the installed UI.
+    static func projectCloseout(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        func wait(_ label: String, _ condition: @MainActor () -> Bool) async -> Bool {
+            for _ in 0..<300 {
+                if condition() { return true }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            print("QA closeout FAILED \(label): \(model.error)"); return false
+        }
+        try? await Task.sleep(for: .seconds(1))
+        await model.refresh()
+        guard await wait("projects", { !model.projectIndex.isEmpty }) else { NSApp.terminate(nil); return }
+        guard let project = model.projectIndex.first(where: { $0["project"].string == "demo-cierre" }) else { print("QA closeout FAILED missing fixture"); NSApp.terminate(nil); return }
+        model.openProjectClosure(project)
+        guard await wait("candidates", { !model.busy && model.closureCandidates.count == 3 }) else { NSApp.terminate(nil); return }
+        model.showClosure = false
+        await render(ProjectClosureSheet(model: model), size: NSSize(width: 820, height: 680), to: folder.appendingPathComponent("closeout-choose.png"))
+        model.saveProjectClosure(required: ["horizontal", "vertical", "thumbnail"], noMore: false, published: false,
+                                 finals: model.closureCandidates, profileDefault: false, review: true, releaseWork: false)
+        guard await wait("published review", { !model.busy && model.closurePlan != nil }) else { NSApp.terminate(nil); return }
+        guard model.closurePlan?["entries"].array.allSatisfy({ $0["category"].string == "final" }) == true else { print("QA closeout FAILED partial scope"); NSApp.terminate(nil); return }
+        await render(ProjectClosureSheet(model: model), size: NSSize(width: 820, height: 680), to: folder.appendingPathComponent("published-review.png"))
+        model.applyProjectClosure()
+        guard await wait("published apply", { !model.busy && model.closurePlan?["state"].string == "completed" }) else { NSApp.terminate(nil); return }
+        let intermediate = folder.appendingPathComponent("work/001_proyectos/canal-a/demo-cierre/renders/intermediate.mov")
+        guard FileManager.default.fileExists(atPath: intermediate.path), !model.closureSettings["no_more"].bool else { print("QA closeout FAILED premature cleanup"); NSApp.terminate(nil); return }
+        print("QA closeout published only: rendersKept=true locations=\(model.closureSettings["finals"].array.map { $0["path"].string })")
+        let unpublished = folder.appendingPathComponent("work/002_finales/canal-a/02_shorts/demo-cierre_vertical_2.mov")
+        do {
+            try FileManager.default.createDirectory(at: unpublished.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("unpublished vertical".utf8).write(to: unpublished)
+        } catch { print("QA closeout FAILED fixture \(error)"); NSApp.terminate(nil); return }
+        model.findClosureFinals("demo-cierre")
+        guard await wait("unpublished delivery", { !model.busy && model.closureCandidates.contains { $0["path"].string.hasSuffix(unpublished.lastPathComponent) } }),
+              let waiting = model.closureCandidates.first(where: { $0["path"].string.hasSuffix(unpublished.lastPathComponent) }), !waiting["published"].bool
+        else { NSApp.terminate(nil); return }
+        model.saveProjectClosure(required: ["horizontal", "vertical", "thumbnail"], noMore: true, published: false,
+                                 finals: model.closureSettings["finals"].array + [waiting], profileDefault: false, review: true)
+        guard await wait("review", { !model.busy && model.closurePlan != nil }) else { NSApp.terminate(nil); return }
+        guard model.closurePlan?["closure_finals"].array.contains(where: { $0["keep_work"].bool && $0["copy_required"].bool }) == true
+        else { print("QA closeout FAILED unpublished delivery action"); NSApp.terminate(nil); return }
+        print("QA closeout review entries=\(model.closurePlan!["entries"].array.count) copies=\(model.closurePlan!["closure_copies"].array.count) blockers=\(model.closurePlan!["consumers"]["blockers"].array)")
+        await render(ProjectClosureSheet(model: model), size: NSSize(width: 820, height: 680), to: folder.appendingPathComponent("closeout-review.png"))
+        model.applyProjectClosure()
+        guard await wait("apply", { !model.busy && model.closurePlan?["state"].string == "completed" }) else { NSApp.terminate(nil); return }
+        await model.refresh()
+        await render(ProjectClosureSheet(model: model), size: NSSize(width: 820, height: 680), to: folder.appendingPathComponent("closeout-done.png"))
+        // Projects reads the same engine reading as the reopened sheet: finished, one vertical still to publish.
+        model.captureChanged([])
+        guard await wait("project awaiting publication", { model.projectIndex.contains { $0["project"].string == "demo-cierre" && $0["deliveries"]["awaiting"].double > 0 } }),
+              let row = model.projectIndex.first(where: { $0["project"].string == "demo-cierre" })
+        else { print("QA closeout FAILED projects awaiting publication"); NSApp.terminate(nil); return }
+        let sheetAwaiting = model.closureDeliveries.filter { $0["state"].string == "awaiting" }.map(\.["name"].string).sorted()
+        let rowAwaiting = row["deliveries"]["awaiting_names"].array.map(\.string).sorted()
+        print("QA closeout projects stage=\(row["stage"].string) awaiting=\(Int(row["deliveries"]["awaiting"].double)) matchesSheet=\(sheetAwaiting == rowAwaiting)")
+        await render(ProjectRow(model: model, item: row, expanded: .constant(true)).padding(16), size: NSSize(width: 760, height: 200), to: folder.appendingPathComponent("projects-awaiting.png"))
+        let editor = folder.appendingPathComponent("work/001_proyectos/canal-a/demo-cierre")
+        let kept = FileManager.default.fileExists(atPath: editor.appendingPathComponent("clipper/clipper-project.json").path)
+        let removed = !FileManager.default.fileExists(atPath: editor.appendingPathComponent("renders/intermediate.mov").path)
+        let waitingKept = FileManager.default.fileExists(atPath: unpublished.path)
+        model.saveProjectClosure(required: ["horizontal", "vertical", "thumbnail"], noMore: true, published: false,
+                                 finals: model.closureSettings["finals"].array, profileDefault: false, review: true)
+        guard await wait("already absent raw and renders", { !model.busy && model.closurePlan != nil }),
+              model.closurePlan?["entries"].array.isEmpty == true, model.closurePlan?["closure_copies"].array.isEmpty == true
+        else { print("QA closeout FAILED unnecessary copy or release"); NSApp.terminate(nil); return }
+        await render(ProjectClosureSheet(model: model), size: NSSize(width: 820, height: 680), to: folder.appendingPathComponent("closeout-already-empty.png"))
+        print("QA closeout \(kept && removed && waitingKept ? "OK" : "FAILED") editableKept=\(kept) rendersRemoved=\(removed) unpublishedKept=\(waitingKept) noFilesToRemove=true")
+        NSApp.terminate(nil)
+    }
+
+    /// Real engine, isolated state, local fixture folders: source → review → run → result.
+    static func missionImport(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        func wait(_ condition: @MainActor () -> Bool) async -> Bool {
+            for _ in 0..<150 { if condition() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            return false
+        }
+        func check(_ value: Bool, _ label: String) {
+            precondition(value, "QA mission import: \(label) · \(model.error) · \(model.discoveryError)")
+        }
+        await model.refresh()
+        model.archive = model.volumes.first { $0["name"].string == "QA-MEDIA" }?["id"].string ?? ""
+        model.prepareSource(folder.appendingPathComponent("card").path, kind: "card")
+        model.cleanup = false; model.copyChoice = "none"; model.archiveExceptionConfirmed = true
+        model.goToStep(.content)
+        check(await wait { model.contentLoaded && model.pendingMissionExports.count == 1 }, "initial read")
+        check(model.units.count == 2 && model.units.allSatisfy { $0.missionState == "pending_export" }, "awaiting export")
+        try? FileManager.default.createDirectory(at: folder.appendingPathComponent("shots"), withIntermediateDirectories: true)
+        await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("shots/content-waiting-export.png"))
+        model.gridSelection = [model.units[0].id]
+        model.updateTargets { $0.project = "qa-manual" }
+        model.project = "qa-batch"
+        model.reviewPlan()
+        check(await wait { !model.busy && model.plan != nil }, "initial plan")
+        check(model.plan?["missions"]["subaereo"]["units"]["pending_export"].double == 2, "initial plan counts")
+        model.parkIngestDraft()
+        let path = model.source
+        model.ingestStep = .content
+        model.project = ""
+        check(model.ingestPrimaryImportsMissions && model.canAdvanceIngest, "mission import before project")
+        model.nextStep()
+        check(await wait { !model.busy && model.contentLoaded && model.units.allSatisfy { $0.missionState == "matched" } }, "refresh after import")
+        check(model.ingestStep == .content && model.projectIsReady && !model.ingestPrimaryImportsMissions, "first step only imports")
+        check(model.plan == nil && model.reviewedPlan == nil, "old plan invalidated")
+        check(model.ingestDrafts[path]?.loadedKey == "" && model.ingestDrafts[path]?.reviewed == nil, "parked plan invalidated")
+        check(Set(model.units.map(\.project)) == ["qa-manual", "subaereo"], "manual assignment kept and new match suggested")
+        await render(IngestFlow(model: model), size: NSSize(width: 900, height: 640), to: folder.appendingPathComponent("shots/content-linked.png"))
+        model.nextStep()
+        check(model.ingestStep == .destinations, "second step opens workflow")
+        model.reviewPlan()
+        check(await wait { !model.busy && model.plan != nil }, "new plan")
+        check(model.plan?["missions"]["subaereo"]["units"]["matched"].double == 2, "new plan counts")
+        print("QA mission import OK")
+        NSApp.terminate(nil)
+    }
+
+    /// Real engine, isolated state, local fixture folders: source → review → run → result.
+    static func ingest(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        func wait(_ label: String, _ condition: @MainActor () -> Bool) async -> Bool {
+            for _ in 0..<300 { if condition() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            print("QA ingest timeout: \(label) error=\(model.error) message=\(model.message)"); return false
+        }
+        do {
+            try? await Task.sleep(for: .seconds(1))
+            for (name, role) in [("QA-MEDIA", "archive"), ("QA-EDICION", "work")] {
+                let root = folder.appendingPathComponent(name)
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                _ = try await model.client!.call("register_volume", ["root": .string(root.path), "name": .string(name), "role": .string(role), "allow_local": .bool(true)])
+            }
+            await model.refresh()
+            model.archive = model.volumes.first { $0["role"].string == "archive" }?["id"].string ?? ""
+            model.work = model.volumes.first { $0["role"].string == "work" }?["id"].string ?? ""
+            print("QA ingest volumes=\(model.volumes.count) online=\(model.volumes.filter { $0["online"].bool }.count)")
+            model.route = .ingest
+            model.prepareSource(folder.appendingPathComponent("card").path, kind: "card")
+            model.cleanup = false; model.copyChoice = "none"; model.project = "qa-flujo"
+            print("QA ingest blockers=\(model.planBlockers)")
+            model.goToStep(.content)
+            guard await wait("discover", { model.contentLoaded && !model.discoveryLoading }) else { NSApp.terminate(nil); return }
+            print("QA ingest units=\(model.units.count)")
+            model.gridSelection = [model.units[0].id]
+            model.updateTargets { $0.project = "qa-otro" }
+            model.reviewPlan()
+            // The final action on the displayed backup-only plan is the operation consent.
+            guard await wait("plan", { model.plan != nil && !model.busy }) else { NSApp.terminate(nil); return }
+            print("QA ingest step=\(model.ingestStep) files=\(model.plan?["files"].array.count ?? 0) projects=\(Set(model.plan?["units"].array.map { $0["project"].string } ?? []).sorted())")
+            model.apply()
+            guard await wait("apply", { model.lastResult != nil && !model.busy }) else { NSApp.terminate(nil); return }
+            print("QA ingest result=\(model.lastResult?["state"].string ?? "") label=\(model.jobLabel(model.lastResult!)) step=\(model.ingestStep) error=\(model.error)")
+            await model.refresh()
+            print("QA ingest library=\(model.assets.count) jobs=\(model.jobs.count) pendingWork=\(model.assets.filter { $0["work_delivery_status"].string == "pending" }.count)")
+        } catch { print("QA ingest failed: \(error)") }
+        NSApp.terminate(nil)
+    }
+
+    /// Real window and AppKit dispatch: what a double click on an empty part of the bar reaches, and what it does.
+    static func titleBar(_ delegate: AppDelegate) async {
+        delegate.show()
+        try? await Task.sleep(for: .seconds(1))
+        guard let window = delegate.window, let frameView = window.contentView?.superview else { NSApp.terminate(nil); return }
+        func doubleClick(at point: NSPoint) async {
+            for (type, count) in [(NSEvent.EventType.leftMouseDown, 1), (.leftMouseUp, 1), (.leftMouseDown, 2), (.leftMouseUp, 2)] where count == 2 {
+                if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1) { window.sendEvent(event) }
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        let row = window.frame.height - 15
+        for (label, x) in [("empty", 170.0), ("right", window.frame.width * 0.62)] {
+            let point = NSPoint(x: x, y: row)
+            let start = window.frame
+            print("QA titlebar \(label) hit=\(frameView.hitTest(point).map { String(describing: type(of: $0)) } ?? "nil")")
+            await doubleClick(at: point)
+            let zoomed = window.frame
+            await doubleClick(at: NSPoint(x: x, y: window.frame.height - 15))
+            print("QA titlebar \(label) start=\(Int(start.width))x\(Int(start.height)) afterFirst=\(Int(zoomed.width))x\(Int(zoomed.height)) afterSecond=\(Int(window.frame.width))x\(Int(window.frame.height))")
+        }
+        // Full click sequences along the row, as real hands make them: a tab switches, empty space zooms, nothing does both.
+        func send(_ type: NSEvent.EventType, _ x: CGFloat, _ count: Int) {
+            if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: window.frame.height - 15), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1) { window.sendEvent(event) }
+        }
+        for x in stride(from: CGFloat(120), to: window.frame.width - 60, by: 50) {
+            delegate.model.route = .home
+            let before = window.frame
+            send(.leftMouseDown, x, 1); send(.leftMouseUp, x, 1)
+            try? await Task.sleep(for: .milliseconds(150))
+            let single = delegate.model.route
+            send(.leftMouseDown, x, 2); send(.leftMouseUp, x, 2)
+            try? await Task.sleep(for: .milliseconds(700))
+            let zoomed = window.frame != before
+            print("QA titlebar x=\(Int(x)) single=\(single) route=\(delegate.model.route) zoomed=\(zoomed)")
+            if zoomed { window.zoom(nil); try? await Task.sleep(for: .milliseconds(500)) }
+        }
+        NSApp.terminate(nil)
+    }
+
+    /// Real engine, isolated state, invented files in temporary folders: detect → plan → review → copy and verify → settled.
+    static func finalsRoute(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        func wait(_ label: String, _ condition: @MainActor () -> Bool) async -> Bool {
+            for _ in 0..<300 { if condition() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            print("QA finals FAILED \(label) error=\(model.error) message=\(model.message)"); return false
+        }
+        do {
+            try? await Task.sleep(for: .seconds(1))
+            for (name, role) in [("QA-MEDIA", "archive"), ("QA-EDICION", "work")] {
+                let root = folder.appendingPathComponent(name)
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+                _ = try await model.client!.call("register_volume", ["root": .string(root.path), "name": .string(name), "role": .string(role), "allow_local": .bool(true)])
+            }
+            let finals = folder.appendingPathComponent("QA-EDICION/002_finales/canal-a")
+            for (path, size) in [("03_subidos/26-10-27-master.mov", 300), ("03_subidos/shorts/corto.mov", 200), ("02_shorts/en-uso.mov", 400)] {
+                let file = finals.appendingPathComponent(path)
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(count: size).write(to: file)
+            }
+            await model.refresh()
+            model.archive = model.volumes.first { $0["role"].string == "archive" }?["id"].string ?? ""
+            model.work = model.volumes.first { $0["role"].string == "work" }?["id"].string ?? ""
+            model.checkFinals(force: true)
+            guard await wait("status", { !model.finalsChecking && !(model.finals?["groups"].array.isEmpty ?? true) }) else { NSApp.terminate(nil); return }
+            let group = model.finals!["groups"].array[0]
+            print("QA finals status folder=\(group["published_folder"].string) due=\(group["pending"].double) waiting=\(group["waiting"].double)")
+            model.planFinals(group)
+            guard await wait("same disk refused", { !model.busy && !model.error.isEmpty }) else { NSApp.terminate(nil); return }
+            print("QA finals moveOnOneDisk error=\(model.error) copiedAnything=\(FileManager.default.fileExists(atPath: folder.appendingPathComponent("QA-MEDIA/002_finales").path))")
+            model.error = ""; model.finalsKeepSource = true
+            model.planFinals(group)
+            guard await wait("plan", { model.plan != nil && !model.busy }) else { NSApp.terminate(nil); return }
+            print("QA finals plan step=\(model.ingestStep) files=\(model.plan!["files"].array.count) cleanup=\(model.plan!["cleanup"].bool) kind=\(model.plan!["source_kind"].string)")
+            print("QA finals routes=\(model.plan!["preview"].array.map { String($0["archive_path"].string.split(separator: "/").suffix(4).joined(separator: "/")) })")
+            await render(MainView(model: model), size: NSSize(width: 1180, height: 860), to: folder.appendingPathComponent("finals-review.png"))
+            // Reviewing again has to stay on the finals route.
+            model.plan = nil; model.reviewedPlan = nil; model.reviewPlan()
+            guard await wait("replan", { model.plan != nil && !model.busy }) else { NSApp.terminate(nil); return }
+            print("QA finals replan layout=\(model.plan!["layout"].object.count)")
+            model.apply()
+            guard await wait("apply", { model.lastResult != nil && !model.busy }) else { NSApp.terminate(nil); return }
+            print("QA finals result=\(model.lastResult?["state"].string ?? "") label=\(model.jobLabel(model.lastResult!)) error=\(model.error)")
+            let target = folder.appendingPathComponent("QA-MEDIA/002_finales/canal-a")
+            print("QA finals copied master=\(FileManager.default.fileExists(atPath: target.appendingPathComponent("2026/26-10-27-master.mov").path)) short=\(FileManager.default.fileExists(atPath: target.appendingPathComponent("shorts/corto.mov").path)) waitingCopied=\(FileManager.default.fileExists(atPath: target.appendingPathComponent("02_shorts/en-uso.mov").path)) sourceKept=\(FileManager.default.fileExists(atPath: finals.appendingPathComponent("03_subidos/shorts/corto.mov").path))")
+            await render(MainView(model: model), size: NSSize(width: 1180, height: 860), to: folder.appendingPathComponent("finals-done.png"))
+            model.checkFinals(force: true)
+            guard await wait("settled", { !model.finalsChecking && model.finals!["groups"].array[0]["pending"].double == 0 }) else { NSApp.terminate(nil); return }
+            await model.refresh()
+            print("QA finals settled inArchive=\(model.finals!["groups"].array[0]["in_archive"].double) waiting=\(model.finals!["groups"].array[0]["waiting"].double) picks=\(model.recentProjects.map { $0["project"].string }) projects=\(model.projectIndex.map { $0["project"].string + ":" + $0["stage"].string })")
+            UserDefaults.standard.removeObject(forKey: "finalsKeepSource")
+            print("QA finals OK")
+        } catch { print("QA finals failed: \(error)") }
+        NSApp.terminate(nil)
+    }
+
+    /// Real engine, isolated state, invented bundles: assign → reuse → rename → bump → finish → dismiss.
+    static func projects(_ delegate: AppDelegate, _ folder: URL) async {
+        let model = delegate.model
+        func wait(_ label: String, _ condition: @MainActor () -> Bool) async -> Bool {
+            for _ in 0..<150 { if condition() { return true }; try? await Task.sleep(for: .milliseconds(100)) }
+            print("QA projects FAILED \(label) error=\(model.error) captureError=\(model.captureError)"); return false
+        }
+        func titles() -> [String] { model.recentProjects.map { $0["project"].string } }
+        do {
+            let root = folder.appendingPathComponent("devyat")
+            for index in 0..<3 {
+                let bundle = root.appendingPathComponent("Stalker_\(index).stalker")
+                try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+                let manifest = ["producer": "stalker", "schemaVersion": 3, "sessionID": UUID().uuidString, "status": "completed", "createdAt": "2026-11-01T1\(index):00:00Z", "tracks": []] as [String: Any]
+                try JSONSerialization.data(withJSONObject: manifest).write(to: bundle.appendingPathComponent("manifest.json"))
+            }
+            try? await Task.sleep(for: .seconds(1))
+            model.captureRoot = root.path
+            await model.refresh()
+            guard await wait("sessions", { model.pendingSessions(in: root.path) == 3 }) else { NSApp.terminate(nil); return }
+            let first = model.pendingCaptures.first { $0["root"].string == root.path }!
+            model.tagCaptures([first], project: "Mi Proyecto", country: "mx")
+            guard await wait("draft in quick picks", { titles().first == "Mi-Proyecto" && model.lastTagged == "Mi-Proyecto" }) else { NSApp.terminate(nil); return }
+            print("QA projects saved tag=\(model.pendingCaptures.first { $0["path"] == first["path"] }?["tag"]["name"].string ?? "") picks=\(titles())")
+            let rest = model.pendingCaptures.filter { $0["root"].string == root.path && $0["tag"]["name"].string.isEmpty }
+            model.tagCaptures(rest, project: model.lastTagged, country: "mx")
+            guard await wait("bulk reuse", { model.projectIndex.first { $0["project"].string == "Mi-Proyecto" }?["pending_sessions"].double == 3 }) else { NSApp.terminate(nil); return }
+            let draft = model.projectIndex.first { $0["project"].string == "Mi-Proyecto" }!
+            print("QA projects bulk stage=\(draft["stage"].string) pending=\(draft["pending_sessions"].double)")
+            model.renameProject(draft, to: "Otro Nombre")
+            guard await wait("rename", { !model.busy && titles().contains("Otro-Nombre") && !titles().contains("Mi-Proyecto") }) else { NSApp.terminate(nil); return }
+            print("QA projects renamed tags=\(Set(model.pendingCaptures.filter { $0["root"].string == root.path }.map { $0["tag"]["name"].string })) lastTagged=\(model.lastTagged)")
+            model.tagCaptures([first], project: "segundo", country: "mx")
+            guard await wait("second", { titles().first == "segundo" }) else { NSApp.terminate(nil); return }
+            let renamed = model.projectIndex.first { $0["project"].string == "Otro-Nombre" }!
+            model.bumpProject(renamed)
+            guard await wait("bump", { titles().first == "Otro-Nombre" }) else { NSApp.terminate(nil); return }
+            try? await Task.sleep(for: .seconds(1))
+            print("QA projects bumped picks=\(titles())")
+            let source = folder.appendingPathComponent("card")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            print("QA projects kinds stalker=\(Model.holdsStalkerSessions(root)) bundle=\(Model.holdsStalkerSessions(root.appendingPathComponent("Stalker_0.stalker"))) folder=\(Model.holdsStalkerSessions(source))")
+            // The real bundle-to-Trash path on an invented session; only this invented bundle is ever touched.
+            let name = "QA-discard-" + UUID().uuidString + ".stalker"
+            let doomed = root.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: doomed, withIntermediateDirectories: true)
+            let manifest: [String: Any] = ["producer": "stalker", "schemaVersion": 3, "sessionID": UUID().uuidString, "status": "completed", "createdAt": "2026-11-01T13:00:00Z", "tracks": []]
+            try JSONSerialization.data(withJSONObject: manifest).write(to: doomed.appendingPathComponent("manifest.json"))
+            model.captureChanged([])
+            guard await wait("discard candidate", { model.pendingCaptures.contains { $0["path"].string == doomed.path } }) else { NSApp.terminate(nil); return }
+            let candidate = model.pendingCaptures.first { $0["path"].string == doomed.path }!
+            guard let review = await model.reviewDiscard(candidate) else { print("QA projects FAILED review \(model.error)"); NSApp.terminate(nil); return }
+            print("QA projects discard review bytes=\(review["bytes"].double) blockers=\(review["blockers"].array.map(\.string)) warnings=\(review["warnings"].array.map(\.string))")
+            model.discardCapture(review)
+            guard await wait("discard", { !model.busy && !FileManager.default.fileExists(atPath: doomed.path) && !model.pendingCaptures.contains { $0["path"].string == doomed.path } }) else { NSApp.terminate(nil); return }
+            let trash = try FileManager.default.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: nil, create: false).appendingPathComponent(name)
+            let inTrash = FileManager.default.fileExists(atPath: trash.path)
+            if inTrash { try? FileManager.default.removeItem(at: trash) }
+            print("QA projects discarded inTrash=\(inTrash) cleaned=\(!FileManager.default.fileExists(atPath: trash.path)) message=\(model.message)")
+            print("QA projects OK")
+        } catch { print("QA projects failed: \(error)") }
+        NSApp.terminate(nil)
+    }
+
+    static func fullscreen(_ delegate: AppDelegate) async {
+        delegate.show()
+        try? await Task.sleep(for: .seconds(1))
+        guard let window = delegate.window else { print("QA: no window"); NSApp.terminate(nil); return }
+        func report(_ label: String) {
+            let item = window.toolbar?.items.first
+            let barWindow = item?.view?.window
+            let frame = item?.view.map { $0.convert($0.bounds, to: nil) }.flatMap { rect in barWindow?.convertToScreen(rect) } ?? .zero
+            print("QA \(label) items=\(window.toolbar?.items.count ?? -1) visible=\(window.toolbar?.visibleItems?.count ?? -1) viewFrame=\(item?.view?.frame ?? .zero) superview=\(String(describing: item?.view?.superview.map { type(of: $0) })) fitting=\(item?.view?.fittingSize ?? .zero)")
+            print("QA \(label): fullscreen=\(window.styleMask.contains(.fullScreen)) toolbarVisible=\(window.toolbar?.isVisible ?? false) barWindowVisible=\(barWindow?.isVisible ?? false) barOnScreen=\(barWindow?.occlusionState.contains(.visible) ?? false) barFrame=\(frame) screen=\(window.screen?.frame ?? .zero) options=\(NSApp.currentSystemPresentationOptions.rawValue) autoHideToolbar=\(NSApp.currentSystemPresentationOptions.contains(.autoHideToolbar))")
+        }
+        report("windowed")
+        func dump(_ view: NSView, _ depth: Int) {
+            print("QA tree " + String(repeating: "  ", count: depth) + String(describing: type(of: view)) + " \(view.frame)")
+            if depth < 6 { view.subviews.forEach { dump($0, depth + 1) } }
+        }
+        if let viewer = window.toolbar?.items.first?.view?.superview { dump(viewer.superview ?? viewer, 0) }
+        window.toggleFullScreen(nil)
+        try? await Task.sleep(for: .seconds(3))
+        report("fullscreen")
+        if let bar = window.toolbar?.items.first?.view, let barWindow = bar.window, let root = barWindow.contentView?.superview {
+            func describe(_ view: NSView, _ depth: Int) {
+                let layer = view.layer
+                let bg = layer?.backgroundColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.sRGB) }.map { String(format: "%.2f,%.2f,%.2f,%.2f", $0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent) } ?? "-"
+                print("QA px " + String(repeating: "  ", count: depth) + "\(type(of: view)) hidden=\(view.isHidden) alpha=\(view.alphaValue) opaque=\(view.isOpaque) bg=\(bg) contents=\(layer?.contents != nil) sublayers=\(layer?.sublayers?.count ?? 0) frame=\(view.frame)")
+                if depth < 5, !String(describing: type(of: view)).hasPrefix("NSHostingView") { view.subviews.forEach { describe($0, depth + 1) } }
+            }
+            describe(root, 0)
+            print("QA px window bg=\(barWindow.backgroundColor) transparentTitlebar=\(barWindow.titlebarAppearsTransparent) alpha=\(barWindow.alphaValue) style=\(barWindow.styleMask.rawValue)")
+            let out = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("nuun-fs-toolbar.png")
+            if (try? ShellSnapshot.capture(barWindow, to: out)) != nil { print("QA px png \(out.path)") }
+        }
+        if let bar = window.toolbar?.items.first?.view, let barWindow = bar.window {
+            print("QA fs window \(type(of: barWindow)) bg=\(barWindow.backgroundColor.description) opaque=\(barWindow.isOpaque) appearance=\(barWindow.appearance?.name.rawValue ?? "nil") effective=\(barWindow.effectiveAppearance.name.rawValue) frame=\(barWindow.frame)")
+            var chain: [NSView] = []; var current: NSView? = bar
+            while let view = current { chain.append(view); current = view.superview }
+            for view in chain.reversed() {
+                let layer = view.layer
+                print("QA fs chain \(type(of: view)) hiddenChildren=\(view.subviews.filter(\.isHidden).map { String(describing: type(of: $0)) }) frame=\(view.frame) layerBg=\(layer?.backgroundColor.map { String(describing: $0) } ?? "nil") subviews=\(view.subviews.map { String(describing: type(of: $0)) })")
+            }
+        }
+        window.toggleFullScreen(nil)
+        try? await Task.sleep(for: .seconds(2))
+        report("restored")
+        NSApp.terminate(nil)
+    }
+
+    /// nu9ve-theme-v1 §5: the real window in every skin. Shape, bar, resize edge, zoom, settings and a
+    /// full-screen round trip on a square skin. Writes the skin key of this debug build's own defaults
+    /// domain and puts the previous value back.
+    static func skins(_ delegate: AppDelegate, _ folder: URL) async {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let previous = NuunAppearance.load().skin
+        defer { NuunAppearance.update { $0.skin = previous } }
+        delegate.show()
+        // Let the window's own first refresh settle, then replace whatever it read with invented data.
+        try? await Task.sleep(for: .seconds(2))
+        QADemo.show(delegate.model)
+        try? await Task.sleep(for: .milliseconds(500))
+        func size(_ rect: NSRect) -> String { "\(Int(rect.width))x\(Int(rect.height))" }
+        // stdout is lost when the app terminates under a pipe; the processing round trip also goes to a file.
+        let logURL = folder.appendingPathComponent("qa-skins.log")
+        func note(_ line: String) {
+            print(line)
+            let data = Data((line + "\n").utf8)
+            if let handle = try? FileHandle(forWritingTo: logURL) { handle.seekToEndOfFile(); handle.write(data); try? handle.close() }
+            else { try? data.write(to: logURL) }
+        }
+        // `--qa-skins-only win9x,gothic`: a shorter run over the named skins, in that order.
+        let arguments = CommandLine.arguments
+        let only = arguments.firstIndex(of: "--qa-skins-only").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            .map { $0.split(separator: ",").compactMap { ThemeSkin(rawValue: String($0)) } }
+        for skin in only ?? ThemeSkin.allCases {
+            NuunAppearance.update { $0.skin = skin.rawValue }
+            try? await Task.sleep(for: .milliseconds(900))
+            guard let window = delegate.window else { break }
+            let edge = window.contentView?.superview?.hitTest(NSPoint(x: 2, y: window.frame.height / 2)).map { String(describing: type(of: $0)) } ?? "nil"
+            let start = window.frame
+            window.performZoom(nil); try? await Task.sleep(for: .milliseconds(900))
+            let zoomed = window.frame
+            window.performZoom(nil); try? await Task.sleep(for: .milliseconds(900))
+            print("QA skin \(skin.rawValue) square=\(skin.usesSquareWindow) titled=\(window.styleMask.contains(.titled)) toolbar=\(window.toolbar != nil) closeButton=\(window.standardWindowButton(.closeButton) != nil) leftEdge=\(edge) zoom=\(size(start))→\(size(zoomed))→\(size(window.frame)) dark=\(window.effectiveAppearance.name == .darkAqua)")
+            delegate.openSettings("appearance")
+            try? await Task.sleep(for: .milliseconds(900))
+            if let settings = delegate.settingsWindow {
+                print("QA skin \(skin.rawValue) settings titled=\(settings.styleMask.contains(.titled))")
+                settings.orderOut(nil)
+            }
+            delegate.showAbout()
+            try? await Task.sleep(for: .milliseconds(700))
+            if let about = delegate.aboutWindow {
+                print("QA skin \(skin.rawValue) about titled=\(about.styleMask.contains(.titled)) resizable=\(about.styleMask.contains(.resizable)) size=\(size(about.frame))")
+                about.orderOut(nil)
+            }
+            // Flow runner fase 2c: the real window shrinks to `processing` (4:3), grows down with «Detalles», and
+            // comes back to the frame it had. Invented progress; nothing is applied.
+            let model = delegate.model
+            model.startCatchupRun()
+            try? await Task.sleep(for: .milliseconds(500))
+            let before = window.frame
+            model.flowRun?.stage = .applying
+            if let first = model.flowRunItems.first { model.beginFlowRunStep(first) }
+            let count = max(2, model.flowRunItems.count)
+            model.flowRun?.count = count
+            await model.showQAAction(.action, action: "copy", stage: "copying", [
+                "overall_done": .integer(182_000_000), "overall_total": .integer(410_000_000),
+                "files_done": .integer(19), "files_total": .integer(45),
+                "log": .array((17...19).map { Model.qaLogLine("copied", "\($0).mp3", "EDICION") }),
+                "current": .object(["name": .string("20.mp3"), "from": .string("Downloads"), "to": .string("EDICION"), "action": .string("copy")])])
+            note("QA skin \(skin.rawValue) before processing presentation=\(model.presentation) route=\(model.route) run=\(String(describing: model.flowRun?.stage)) zoomed=\(window.isZoomed) frame=\(size(window.frame))")
+            delegate.present(.processing)
+            note("QA skin \(skin.rawValue) after present presentation=\(model.presentation) returnMode=\(String(describing: model.flowRun?.returnMode))")
+            try? await Task.sleep(for: .milliseconds(900))
+            note("QA skin \(skin.rawValue) settled presentation=\(model.presentation) route=\(model.route) run=\(model.flowRun != nil) frame=\(size(window.frame))")
+            let processing = window.frame
+            model.toggleProcessingDetails()
+            try? await Task.sleep(for: .milliseconds(900))
+            let grown = window.frame
+            model.toggleProcessingDetails()
+            try? await Task.sleep(for: .milliseconds(900))
+            let shrunk = window.frame
+            delegate.present(.full)
+            try? await Task.sleep(for: .milliseconds(900))
+            let back = window.frame
+            let ok = model.presentation == .full && processing.width == WindowMode.processing.width
+                && grown.maxY == processing.maxY && grown.height > processing.height && shrunk == processing && back == before
+            note("QA skin \(skin.rawValue) processing \(size(before))→\(size(processing))→details \(size(grown))→\(size(shrunk))→\(size(back)) topKept=\(grown.maxY == processing.maxY) OK=\(ok)")
+            model.actionMonitors[.action] = nil
+            model.endFlowRun()
+            try? await Task.sleep(for: .milliseconds(400))
+        }
+        NuunAppearance.update { $0.skin = ThemeSkin.win9x.rawValue }
+        try? await Task.sleep(for: .milliseconds(900))
+        if let window = delegate.window {
+            window.toggleFullScreen(nil)
+            try? await Task.sleep(for: .seconds(3))
+            print("QA skin fullscreen entered=\(window.styleMask.contains(.fullScreen)) toolbar=\(window.toolbar != nil)")
+            window.toggleFullScreen(nil)
+            try? await Task.sleep(for: .seconds(3))
+            print("QA skin fullscreen exited=\(!window.styleMask.contains(.fullScreen)) titledAfterExit=\(window.styleMask.contains(.titled))")
+        }
+        NuunAppearance.update { $0.skin = ThemeSkin.glass.rawValue }
+        try? await Task.sleep(for: .milliseconds(900))
+        if let window = delegate.window {
+            print("QA skin back to glass titled=\(window.styleMask.contains(.titled)) toolbar=\(window.toolbar != nil) fullSize=\(window.styleMask.contains(.fullSizeContentView))")
+        }
+        NSApp.terminate(nil)
+    }
+}
+#endif

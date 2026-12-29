@@ -1,0 +1,67 @@
+/* English for what nüün does with the suite's agent on Windows: Ajustes → Suite and Cuenta, Controladores, Luces in
+   Inicio, the Launchpad in «Poner al día» and «Trabajar aquí». Keys are the Spanish source strings exactly as written in
+   the C# code, with .NET placeholders ({0}, {1}…). Only what the Mac's Localizable.strings does not already say the same
+   way. See Nuun.Core/Localization/Loc.cs. */
+
+/* ----- Ajustes: Suite y Cuenta ----- */
+"Una prueba nunca habla con el agente de la persona. Para usar uno de prueba, define NU9VE_AGENT_DIR y NU9VE_ENGINES_DIR." = "A test never talks to the person's agent. To use a test one, set NU9VE_AGENT_DIR and NU9VE_ENGINES_DIR.";
+"Esta copia de nüün no trae el agente (nu9ve.exe junto a la app), así que no puede instalarlo ni actualizarlo." = "This copy of nüün does not carry the agent (nu9ve.exe next to the app), so it cannot install or update it.";
+"Se instala sólo cuando lo pides. Después se pone al día solo, cuando una app de la suite trae uno más nuevo. nüün nunca arranca su propia copia del agente." = "It is installed only when you ask. After that it updates itself, when an app of the suite brings a newer one. nüün never starts its own copy of the agent.";
+"El agente no está instalado en esta máquina. nüün trae la versión {0}." = "The agent is not installed on this machine. nüün carries version {0}.";
+"Consultando el agente…" = "Asking the agent…";
+"No hay un agente que contestar en esta sesión." = "There is no agent to answer in this session.";
+"El agente de esta máquina corre sin el módulo de cuenta (nu9ve-cloud.exe), así que todavía no hay cuenta que mostrar." = "This machine's agent runs without the account module (nu9ve-cloud.exe), so there is no account to show yet.";
+"Hace falta un agente con el módulo de cuenta (nu9ve-cloud.exe). El que trae nüün no lo incluye: instalarlo desde aquí no abre la cuenta." = "An agent with the account module (nu9ve-cloud.exe) is needed. The one nüün carries does not include it: installing it from here does not open the account.";
+"Cuando otra app de la suite instale un agente con ese módulo, la cuenta aparece aquí. nüün funciona completa sin ella." = "When another app of the suite installs an agent with that module, the account appears here. nüün works fully without it.";
+"los controladores MIDI, las luces de Inicio y «Trabajar aquí» entre tus máquinas." = "MIDI controllers, the lights in Home and “Work here” between your machines.";
+
+/* ----- Trabajar aquí ----- */
+"El agente de esta máquina no lo ofrece: actualízalo en Ajustes → Suite." = "This machine's agent does not offer it: update it in Settings → Suite.";
+"En Windows: comprobar con dos discos reales las sugerencias de la suite que los eligen" = "On Windows: check with two real disks the suite's suggestions that choose them";
+
+/* ----- Controladores ----- */
+"Aparatos y mapas" = "Devices and maps";
+"Una prueba sin carpeta propia de controladores no lee los de la persona." = "A test without its own controllers folder does not read the person's.";
+"Ver el agente de la suite" = "View the suite agent";
+"El agente de la suite no corre: los mapas se ven, pero ningún aparato muestra luces ni responde a las apps." = "The suite agent is not running: the maps can be seen, but no device shows lights or answers the apps.";
+"El agente de esta máquina es anterior a los controladores: actualízalo en Ajustes → Suite." = "This machine's agent is older than controllers: update it in Settings → Suite.";
+"Esta sesión de prueba no tiene un agente propio al que pedir los botones." = "This test session has no agent of its own to ask for the buttons.";
+
+/* ----- La página de la suite ----- */
+"Con todas las apps cerradas, el Launchpad queda apagado. Los mapas de las apps no cambian." = "With every app closed, the Launchpad stays off. The apps' maps do not change.";
+"{0}, libre" = "{0}, free";
+"Por ejemplo cmd+shift+k. El agente lo manda con la app al frente; en Windows, «cmd» es Ctrl." = "For example cmd+shift+k. The agent sends it with the app in front; on Windows, “cmd” is Ctrl.";
+"Orden de las apps. Las que no están en la lista van después, en orden alfabético." = "Order of the apps. The ones not in the list go after, alphabetically.";
+"Subir {0}" = "Move {0} up";
+"Bajar {0}" = "Move {0} down";
+
+/* ----- Las luces de la suite ----- */
+"{0} luz" = "{0} light";
+"Las luces las maneja el agente de la suite, y ahora no corre en esta máquina." = "The suite agent handles the lights, and it is not running on this machine now.";
+"El agente de esta máquina es anterior a las luces: actualízalo en Ajustes → Suite." = "This machine's agent is older than lights: update it in Settings → Suite.";
+"El agente no ve ninguna luz." = "The agent sees no lights.";
+"Los cambios sin guardar se descartan." = "Unsaved changes are discarded.";
+"Look de grabación" = "Recording look";
+"Sin nombre" = "No name";
+"Elige un look o un grupo para editarlo." = "Choose a look or a group to edit it.";
+
+/* ----- Luces en Inicio ----- */
+"Editar preset {0}" = "Edit preset {0}";
+"Color de {0}" = "Color of {0}";
+"{0}, encendido" = "{0}, on or off";
+
+/* ----- El Launchpad en «Poner al día» ----- */
+"El agente lo muestra en {0}." = "The agent shows it on {0}.";
+"El agente está conectado, sin un Launchpad a la vista." = "The agent is connected, with no Launchpad in sight.";
+"Sin el agente de la suite corriendo, los botones quedan apagados." = "Without the suite agent running, the buttons stay off.";
+"Conectando con el agente…" = "Connecting to the agent…";
+"Siguiente paso / Terminar" = "Next step / Finish";
+"Pantalla" = "Screen";
+"Atrás, cerrar o pausar" = "Back, close or pause";
+"Cambiar tamaño de ventana" = "Change window size";
+"Pendientes anteriores" = "Previous pending items";
+"Pendientes siguientes" = "Next pending items";
+"Pendiente {0}" = "Pending item {0}";
+"No se pudo leer {0}; se conserva y no se escribe." = "Could not read {0}; it is kept and nothing is written.";
+"{0} cambio sin guardar" = "{0} unsaved change";
+"Guardado: {0} cambio" = "Saved: {0} change";

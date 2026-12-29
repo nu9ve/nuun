@@ -1,0 +1,91 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- nüün para Windows. Cliente WinUI 3: presenta estado y pide acciones al motor de Rust
+       (engine\nuun-engine.exe, rpc-serve para leer y rpc por escritura); nunca recalcula planes, copias
+       ni limpieza. Mismo stack que nove: sin empaquetar + autocontenido; el MSIX y el Setup con identidad
+       se arman aparte (docs/platforms/windows.md). Sin el motor junto a la app, la ventana es la maqueta. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Nuun</RootNamespace>
+    <AssemblyName>Nuun</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\nuun.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <!-- Program.cs owns Main for single-instance redirection before XAML starts (nove pattern). -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <DefineConstants>$(DefineConstants);NUUN_DEVELOPMENT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\vendor\nu9ve-core\windows\Nu9ve.WinUI\Nu9ve.WinUI.csproj" />
+    <ProjectReference Include="..\Nuun.Core\Nuun.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\nuun.ico;Assets\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- nu9ve-icon-v1 §6: the two icons (Bender and Original) the window, Ajustes and the notification area use, as
+       Assets\icons\<variant>\app.ico (+ app.png for the preview in Apariencia). The core's generator makes them and
+       nothing generated lives in git: package-msix.ps1 leaves them in build\icons\nuun\<variant>\ (native/windows/README.md
+       has the command), and NuunIcons points elsewhere if they were copied. Without them the window keeps the
+       executable's icon (MainWindow.IconPath). bender\mark.png is the title bar's mark. -->
+  <PropertyGroup>
+    <NuunIcons Condition="'$(NuunIcons)' == ''">$(MSBuildThisFileDirectory)..\..\..\build\icons\nuun</NuunIcons>
+    <NuunSounds Condition="'$(NuunSounds)' == ''">$(MSBuildThisFileDirectory)..\..\..\build\sounds</NuunSounds>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(NuunIcons)\bender\app.ico" Link="Assets\icons\bender\app.ico" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\bender\app.ico')" />
+    <Content Include="$(NuunIcons)\bender\icon-1024.png" Link="Assets\icons\bender\app.png" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\bender\icon-1024.png')" />
+    <Content Include="$(NuunIcons)\bender\mark-20@3x.png" Link="Assets\icons\bender\mark.png" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\bender\mark-20@3x.png')" />
+    <Content Include="$(NuunIcons)\original\app.ico" Link="Assets\icons\original\app.ico" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\original\app.ico')" />
+    <Content Include="$(NuunIcons)\original\icon-1024.png" Link="Assets\icons\original\app.png" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunIcons)\original\icon-1024.png')" />
+    <!-- nu9ve-sound-v1 §4, path A: the voices and gestures nüün uses, made by scripts\windows\export-sounds.ps1 in
+         build\sounds. Without them the app builds and is silent; package-msix.ps1 makes them and fails without them. -->
+    <Content Include="$(NuunSounds)\**\*.wav" Link="Assets\sounds\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- The licenses of the third-party code, which Acerca de opens: package-msix.ps1 writes them and does not package
+       without them. A development build may not have them, and then the button is not there. -->
+  <PropertyGroup>
+    <NuunNotices Condition="'$(NuunNotices)' == ''">$(MSBuildThisFileDirectory)..\..\..\build\ThirdParty.txt</NuunNotices>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(NuunNotices)" Link="ThirdParty.txt" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunNotices)')" />
+  </ItemGroup>
+  <!-- Rust engine next to the app (engine\nuun-engine.exe), as nove bundles engine\nove.exe. Optional while the
+       engine grows: without it the window is the maqueta. Build it with `cargo build` in engine\. -->
+  <PropertyGroup>
+    <NuunEngineProfile Condition="'$(NuunEngineProfile)' == '' and '$(Configuration)' == 'Release'">release</NuunEngineProfile>
+    <NuunEngineProfile Condition="'$(NuunEngineProfile)' == ''">debug</NuunEngineProfile>
+    <NuunEngineBinary>$(MSBuildThisFileDirectory)..\..\..\engine\target\$(NuunEngineProfile)\nuun-engine.exe</NuunEngineBinary>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(NuunEngineBinary)" Link="engine\nuun-engine.exe" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunEngineBinary)')" />
+  </ItemGroup>
+  <!-- The suite's agent beside the app (nu9ve-agent-v1 §3), always the release one: it is what «Activar» in Ajustes →
+       Suite installs. Optional: without it that page says so. native/windows/README.md
+       has the command that builds it. -->
+  <PropertyGroup>
+    <NuunAgentBinary Condition="'$(NuunAgentBinary)' == ''">$(MSBuildThisFileDirectory)..\..\..\engine\target\release\nu9ve.exe</NuunAgentBinary>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(NuunAgentBinary)" Link="nu9ve.exe" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuunAgentBinary)')" />
+  </ItemGroup>
+</Project>

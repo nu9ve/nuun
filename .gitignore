@@ -1,0 +1,28 @@
+.DS_Store
+*/__pycache__
+__pycache__
+.venv/
+*.egg-info/
+build/
+dist/
+config.local.json
+.env
+.env.*
+!.env.example
+
+# Native build products
+.build/
+/native/Nuun/.build
+.swiftpm/
+
+# Windows build products
+native/windows/**/bin/
+native/windows/**/obj/
+# Build output of the pinned Windows base (nu9ve/core windows/Directory.Build.props).
+vendor/.nu9ve-core-build/
+
+# Rust engine build products
+/engine/target
+
+# nu9ve-bench-v1: registros locales de benchmarks (scripts/engine_bench.py)
+/bench/

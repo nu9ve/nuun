@@ -1,0 +1,154 @@
+/* English for the Windows window itself: the bar, processing, Acerca de, banners and dialogs, the notification area,
+   notices, the shortcut catalog and the engine-code words of Nuun.Core/Shell/Presentation.cs. Keys are the Spanish
+   source strings exactly as written in the C# code, with .NET placeholders ({0}, {1}…). Only what the Mac's
+   Localizable.strings does not already say the same way. See Nuun.Core/Localization/Loc.cs. */
+
+/* ----- Barra de la ventana ----- */
+"Secciones" = "Sections";
+"{0}, {1} pendientes" = "{0}, {1} pending";
+"Maqueta" = "Mock-up";
+"Datos ficticios: no se lee ni se escribe ningún disco" = "Sample data: no disk is read or written";
+"Maqueta: datos ficticios" = "Mock-up: sample data";
+"Atajos de teclado" = "Keyboard shortcuts";
+"Vista compacta" = "Compact view";
+"Vista completa" = "Full view";
+"conectado" = "connected";
+"{0}. Abre Discos" = "{0}. Opens Disks";
+"Copiando…" = "Copying…";
+"Ver el ingreso" = "Show the ingest";
+"Aplicando" = "Applying";
+"Acerca de" = "About";
+"Elegir · {0}: el plan está revisado. «Agregar al recorrido» lo lleva a Revisar." = "Choose · {0}: the plan is reviewed. “Add to the run” takes it to Review.";
+"Elegir · {0}: elige la fuente y revisa su plan; luego «Agregar al recorrido»." = "Choose · {0}: choose the source and review its plan; then “Add to the run”.";
+"Recorrido «Poner al día»: elegir" = "“Catch up” run: choose";
+"Sonidos silenciados (Ctrl+Alt+S para activarlos)" = "Sounds muted (Ctrl+Alt+S to turn them on)";
+"Sonidos activados" = "Sounds on";
+"«{0}» no está disponible ahora" = "“{0}” is not available now";
+
+/* ----- Ventana processing ----- */
+"Progreso total" = "Overall progress";
+"Progreso total {0:P0}" = "Overall progress {0:P0}";
+"Esperando el siguiente paso…" = "Waiting for the next step…";
+"Preparando" = "Preparing";
+"{0} de {1} archivos" = "{0} of {1} files";
+"{0:P0} · {1} de {2}" = "{0:P0} · {1} of {2}";
+"Sin pasos todavía." = "No steps yet.";
+
+/* ----- Acerca de ----- */
+"Copiar versión" = "Copy version";
+"Versión copiada" = "Version copied";
+"Una multiherramienta para creadores: organiza archivos, almacenamiento y pequeños flujos." = "A multitool for creators: organizes files, storage and small flows.";
+"Versión {0} ({1}) · Windows" = "Version {0} ({1}) · Windows";
+"Parte de la suite nu9ve: nüün (suizo alemán, «nueve»), curado, kyu, nove, neuf, devyat, Clipper, SoundShop, Fractos." = "Part of the nu9ve suite: nüün (Swiss German, “nine”), curado, kyu, nove, neuf, devyat, Clipper, SoundShop, Fractos.";
+"Código: github.com/nu9ve/nuun · © nu9ve" = "Code: github.com/nu9ve/nuun · © nu9ve";
+"Atribuciones: Windows App SDK y .NET, de Microsoft. Iconos: Segoe Fluent Icons del sistema." = "Attributions: Windows App SDK and .NET, by Microsoft. Icons: the system's Segoe Fluent Icons.";
+"Licencias de terceros" = "Third-party licenses";
+"No se pudieron abrir las licencias: {0}" = "The licenses could not be opened: {0}";
+"Versión" = "Version";
+"Paquete" = "Package";
+"Build" = "Build";
+"Runtime" = "Runtime";
+"maqueta (datos ficticios)" = "mock-up (sample data)";
+"el del motor, por omisión" = "the engine's, by default";
+"sin empaquetar" = "not packaged";
+
+/* ----- Área de notificación y avisos ----- */
+"copiando" = "copying";
+"{0} pendiente" = "{0} pending";
+"sonidos silenciados" = "sounds muted";
+"nüün sigue trabajando" = "nüün is still working";
+"La ventana se cerró y la operación continúa. Ábrela o cancélala desde el ícono del área de notificación." = "The window closed and the operation goes on. Open or cancel it from the icon in the notification area.";
+"{0} aviso retenido en la última hora." = "{0} notice held in the last hour.";
+"{0} avisos retenidos en la última hora." = "{0} notices held in the last hour.";
+
+/* ----- Atajos (grupos y ayuda; los títulos usan TitleEn del catálogo) ----- */
+"nüün" = "nüün";
+"Abre Ajustes en su ventana, en la última sección." = "Opens Settings in its window, on the last section.";
+"Todos los atajos, por tarea." = "Every shortcut, by task.";
+"Guía de uso y almacenamiento." = "Usage and storage guide.";
+"Silencia o activa los sonidos de la interfaz." = "Mutes or turns on the interface sounds.";
+"Empieza otra vez desde Entrada." = "Starts again from Input.";
+"Abre Ingreso y elige una carpeta de origen." = "Opens Ingest and chooses a source folder.";
+"Sólo la SD elegida y sin operaciones en curso." = "Only the chosen SD and with no operation running.";
+"Pendientes, Poner al día, Luces y Notas rápidas." = "Pending, Catch up, Lights and Quick notes.";
+"Entrada → Flujo → Resultado para una fuente." = "Input → Flow → Result for one source.";
+"Biblioteca → Archivos: los respaldos y sus copias." = "Library → Files: the backups and their copies.";
+"Biblioteca → Actividad: trabajos, reanudar y avisos." = "Library → Activity: jobs, resume and alerts.";
+"Biblioteca → Discos: qué ocupa cada disco." = "Library → Disks: what takes up each disk.";
+"Lo que la receta reconoce y qué hace cada flujo." = "What the recipe recognizes and what each flow does.";
+"Cambia el tamaño sin perder lo que estás editando." = "Changes the size without losing what you are editing.";
+"Entra o sale de pantalla completa." = "Enters or leaves full screen.";
+"Vuelve un paso sin perder la selección." = "Goes back a step without losing the selection.";
+"Avanza si el paso actual está completo." = "Moves on if the current step is complete.";
+"Pide al motor el plan; no copia nada." = "Asks the engine for the plan; copies nothing.";
+"Autoriza el plan mostrado y su limpieza verificada." = "Authorizes the plan shown and its verified cleanup.";
+"Pausa en el siguiente punto recuperable; lo verificado queda." = "Pauses at the next recoverable point; what is verified stays.";
+
+/* ----- Palabras del motor por su código (Presentation.cs) ----- */
+"Respaldar, retirar clips y formatear en la cámara" = "Back up, remove clips and format in the camera";
+"Preparar lote de sesiones devyat" = "Prepare a batch of devyat sessions";
+"Audio: respaldo y copia en el disco de trabajo" = "Audio: backup and copy on the work disk";
+"DJI: elegir dron, 360 o acción antes de planear" = "DJI: choose drone, 360 or action before planning";
+"Retira clips verificados, conserva índices; formato en cámara" = "Removes verified clips, keeps indexes; format in the camera";
+"Limpieza tras verificar los destinos requeridos" = "Cleanup after verifying the required destinations";
+"En pausa" = "Paused";
+"Borrador" = "Draft";
+"Formatear en la cámara y volver a conectar" = "Format in the camera and connect again";
+"Completado" = "Completed";
+"En pausa · se puede reanudar" = "Paused · can be resumed";
+"Se detuvo con error · revisar y reanudar" = "Stopped with an error · review and resume";
+"Interrumpido · se puede reanudar" = "Interrupted · can be resumed";
+"Planeado, sin empezar" = "Planned, not started";
+
+/* ----- Códigos del motor en palabras (Engine/RpcConnection.cs Explain) ----- */
+"Ese disco no es externo. Si de verdad quieres usar una carpeta interna como destino, marca «Es una carpeta interna»." = "That disk is not external. If you really want an internal folder as a destination, check “It's an internal folder”.";
+"Ya hay un destino con ese nombre o en esa carpeta." = "There is already a destination with that name or in that folder.";
+"El papel debe ser Archivo o Trabajo." = "The role must be Archive or Work.";
+"El nombre necesita al menos una letra o un número." = "The name needs at least one letter or number.";
+"La carpeta dentro del disco debe ser relativa, con «/» y sin «..»." = "The folder inside the disk must be relative, with “/” and without “..”.";
+"Falta el perfil, el país o la ciudad. Escríbelo una vez en Ingreso y nüün lo recuerda." = "The profile, the country or the city is missing. Type it once in Ingest and nüün remembers it.";
+"Otra operación de media está en curso. Intenta de nuevo al terminar." = "Another media operation is running. Try again when it finishes.";
+"La unidad no tiene Papelera de reciclaje (extraíble o de red), así que no se borró nada. Revísalo y, si ya no lo necesitas, bórralo a mano desde el Explorador." = "The drive has no Recycle Bin (removable or network), so nothing was deleted. Check it and, if you no longer need it, delete it by hand from File Explorer.";
+"Esa carpeta no está disponible. ¿El disco está conectado?" = "That folder is not available. Is the disk connected?";
+"Windows no dijo en qué disco físico está ese volumen; nüün no registra un destino sin saberlo." = "Windows did not say which physical disk that volume is on; nüün does not register a destination without knowing it.";
+"Sin copia para editar, confirma «sólo respaldo» para esta operación." = "With no editing copy, confirm “backup only” for this operation.";
+"Elige un disco de trabajo o confirma «sólo respaldo»." = "Choose a work disk or confirm “backup only”.";
+"Archivo y trabajo están en el mismo disco físico: no serían dos copias independientes." = "Archive and work are on the same physical disk: they would not be two independent copies.";
+"La fuente y un destino se solapan: elige otra carpeta." = "The source and a destination overlap: choose another folder.";
+"Esa carpeta ya está en el disco de trabajo: elige sólo respaldo." = "That folder is already on the work disk: choose backup only.";
+"Sólo se libera la raíz de una tarjeta montada; una carpeta se respalda sin limpiar." = "Only the root of a mounted card is freed; a folder is backed up without cleaning.";
+"En el destino hay un archivo distinto con el mismo nombre; nada se reemplaza." = "The destination has a different file with the same name; nothing is replaced.";
+"La fuente cambió desde la revisión: vuelve a revisar el plan." = "The source changed since the review: review the plan again.";
+"En pausa en un punto recuperable: lo copiado queda verificado y nada se limpió." = "Paused at a recoverable point: what was copied stays verified and nothing was cleaned.";
+"El motor no se detuvo a tiempo y se cortó; lo ya verificado queda y se puede reanudar." = "The engine did not stop in time and was cut off; what is already verified stays and can be resumed.";
+"No se pudo leer ni crear la identidad de este dispositivo." = "This device's identity could not be read or created.";
+"Esto todavía no existe en Windows: el motor sólo lo hace en macOS por ahora." = "This does not exist on Windows yet: the engine only does it on macOS for now.";
+"Esta versión del motor todavía no hace esto en este sistema." = "This engine version does not do this on this system yet.";
+"No se encontró el motor de nüün junto a la app." = "nüün's engine was not found next to the app.";
+
+/* ----- El plan y el progreso del motor (Engine/Models.cs) ----- */
+"{0} y {1} más" = "{0} and {1} more";
+"Liberar tras verificar" = "Free after verifying";
+"Conservar índices · formato en cámara" = "Keep indexes · format in camera";
+"Se conserva en el origen" = "Kept at the source";
+"Respaldo verificado en {0}" = "Verified backup on {0}";
+"el archivo" = "the archive";
+"Copia para editar en {0}, verificada antes de limpiar" = "Editing copy on {0}, verified before cleaning";
+"el disco de trabajo" = "the work disk";
+"Copia para editar pendiente: se entrega después desde el archivo" = "Editing copy pending: delivered later from the archive";
+"Sin copia para editar en esta operación" = "No editing copy in this operation";
+"Después de verificar se retiran los clips; termina con formato en la cámara." = "After verifying, the clips are removed; it ends with a format in the camera.";
+"Después de verificar todos los destinos se vacía la tarjeta." = "After every destination is verified, the card is emptied.";
+"Verificando destinos" = "Verifying destinations";
+"Liberando el origen tras verificar" = "Freeing the source after verifying";
+"Comprobando la tarjeta" = "Checking the card";
+"Convirtiendo a MP4" = "Converting to MP4";
+"✓ copiado y verificado {0} → {1}" = "✓ copied and verified {0} → {1}";
+"− liberado {0} tras verificar" = "− freed {0} after verifying";
+"Listo: respaldo verificado y origen liberado" = "Done: backup verified and source freed";
+"Listo: respaldo verificado; el origen se conserva" = "Done: backup verified; the source is kept";
+"Respaldo verificado: falta formatear en la cámara" = "Backup verified: format in the camera is left";
+"En pausa: lo copiado queda verificado, nada se limpió" = "Paused: what was copied stays verified, nothing was cleaned";
+"Terminó en «{0}»" = "Ended in “{0}”";
+"El motor terminó sin responder (código {0})." = "The engine ended without answering (code {0}).";
+"Ese disco no está registrado en nüün. Regístralo en Ingreso y vuelve a intentar." = "nüün does not know that disk. Register it in Ingest and try again.";

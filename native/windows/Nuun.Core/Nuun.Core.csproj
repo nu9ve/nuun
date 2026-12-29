@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lo propio de nüün, sin UI: transporte con el motor de Rust (rpc-serve, trabajadores rpc con el
+       OneShotWorker del core), maqueta de datos, catálogo de atajos, modos de ventana y textos de los
+       códigos del motor. Lo compartible de la suite vive en
+       Nu9ve.Core (puro) y Nu9ve.WinUI (controles), en la copia fijada de nu9ve/core. Lo prueban
+       Nuun.Core.Tests sin WinUI. -->
+  <PropertyGroup>
+    <RootNamespace>Nuun.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\vendor\nu9ve-core\windows\Nu9ve.Core\Nu9ve.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures\*.json" />
+    <!-- English: Windows' own table and the Mac's, read by Localization/Loc.cs. -->
+    <EmbeddedResource Include="Localization\en*.strings" LogicalName="Nuun.Core.Localization.%(Filename).strings" />
+    <EmbeddedResource Include="..\..\Nuun\Localization\en.lproj\Localizable.strings" LogicalName="Nuun.Core.Localization.mac.en.strings" Link="Localization\mac.en.strings" />
+    <!-- The controllers' physical profiles (nu9ve-controller-map-v1 §1), as data: Suite/MidiProfiles.cs. -->
+    <EmbeddedResource Include="..\..\..\vendor\nu9ve-core\data\midi\akai-apc-mini-v1.json" LogicalName="Nuun.Core.Midi.%(Filename).json" Link="Midi\%(Filename).json" />
+    <EmbeddedResource Include="..\..\..\vendor\nu9ve-core\data\midi\akai-mpk-mini-mk3-v1.json" LogicalName="Nuun.Core.Midi.%(Filename).json" Link="Midi\%(Filename).json" />
+    <EmbeddedResource Include="..\..\..\vendor\nu9ve-core\data\midi\korg-nanokontrol2-v1.json" LogicalName="Nuun.Core.Midi.%(Filename).json" Link="Midi\%(Filename).json" />
+    <EmbeddedResource Include="..\..\..\vendor\nu9ve-core\data\midi\novation-launchpad-pro-v2.json" LogicalName="Nuun.Core.Midi.%(Filename).json" Link="Midi\%(Filename).json" />
+    <EmbeddedResource Include="..\..\..\vendor\nu9ve-core\data\midi\pioneer-ddj-sb-v1.json" LogicalName="Nuun.Core.Midi.%(Filename).json" Link="Midi\%(Filename).json" />
+  </ItemGroup>
+</Project>

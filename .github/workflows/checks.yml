@@ -1,0 +1,127 @@
+# Fixture-only checks: nothing here mounts, reads or writes a personal SD, MEDIA, EDICION or SONIDO.
+# One workflow so the Mac half (Python oracle, Swift app, engine on macOS) and the Windows half
+# (engine with its volume backend) are validated on every push, not on whichever machine is at hand.
+name: checks
+
+# Sólo a mano (Actions › Run workflow): un push no gasta minutos de GitHub. Decisión del usuario, 2026-11-16.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nu9ve-core:
+    # vendor/nu9ve-core is a pinned copy of nu9ve/core (the engine builds nu9ve-json from it): it matches its
+    # manifest and came from a commit, not a working tree. Needs no nu9ve/core checkout.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: vendor/nu9ve-core/scripts/sync-core.sh --check
+
+  python:
+    # The oracle the Rust engine is compared against; macOS because media/ uses flock, F_NOCACHE, DiskArbitration.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python tests
+        run: |
+          export TMPDIR="$(cd "$TMPDIR" && pwd -P)"
+          python -m unittest discover -s tests
+      # The golden is frozen since F5 (g): engine_golden.py went with media/, and Rust reads the fixtures in git.
+      - name: Frozen media answers are the ones in git
+        run: python scripts/media_answers.py --check
+
+  engine-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      # macOS temporary folders hang from /var, a symlink the engine refuses (as Python): every test needs it resolved.
+      - name: Resolved TMPDIR
+        run: echo "TMPDIR=$(cd "$TMPDIR" && pwd -P)" >> "$GITHUB_ENV"
+      - name: Toolchain from engine/rust-toolchain.toml
+        working-directory: engine
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: engine-macos-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: fmt, clippy, tests
+        working-directory: engine
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          # tests/suite_lease.rs runs the suite agent's binary in QA folders.
+          cargo build -p nu9ve-mcp --bin nu9ve
+          cargo test
+      - name: Differential against the Python golden (TZ fixed as the generator)
+        working-directory: engine
+        run: TZ=America/Phoenix cargo test -- --ignored
+
+  engine-windows:
+    # The only volume backend with plan/apply today; the golden compares on macOS, where the generator runs.
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: engine-windows-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: fmt, clippy, tests
+        working-directory: engine
+        shell: bash
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+  windows-client:
+    # The WinUI client (native/windows) against the engine it ships with: the contract tests skip without the binary,
+    # so the engine is built first and they run against it. Manual like the rest (workflow_dispatch).
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+          key: engine-windows-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+      - name: Engine (debug, as the client and the contract tests expect it)
+        working-directory: engine
+        shell: bash
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build -p nuun-engine
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: native/windows/global.json
+      # vendor/nu9ve-core is never edited here; it builds into vendor/.nu9ve-core-build/ like on the PC.
+      - name: Core pin matches its manifest
+        shell: bash
+        run: vendor/nu9ve-core/scripts/sync-core.sh --check
+      - name: Tests (pure and contract with engine\target\debug\nuun-engine.exe)
+        run: dotnet test native\windows\Nuun.Core.Tests -c Debug
+      - name: Window and Setup build
+        run: |
+          dotnet build native\windows\Nuun -c Debug
+          dotnet build native\windows\Nuun.Setup -c Debug
+
+  swift:
+    # The shared Swift package requires Swift 6.2 (Xcode 26).
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift tests
+        run: swift test --package-path native/Nuun
