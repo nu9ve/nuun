@@ -4,11 +4,17 @@
 
 En macOS está en uso diario. La app nativa usa sólo el motor de Rust, sin Python de respaldo desde el 2026-11-27, y desde el 2026-11-29 el repositorio ya no tiene el motor de Python (`media/`). El [motor compartido en Rust](engine/README.md) es la base de macOS y Windows, con Linux en la ruta de trabajo. En Windows hay un cliente nativo ([`native/windows`](native/windows/README.md)), ya instalado y en uso, que planea, respalda, pausa y reanuda con el mismo motor; falta probarlo con una SD y un disco USB reales. Hoy su área más desarrollada es **media**: ingresar, respaldar y preparar video, audio, fotos y capturas para trabajar. También hay utilidades de línea de comandos para música y audio; a futuro, el proyecto puede crecer hacia dispositivos, iluminación y automatización.
 
-> **En desarrollo.** El motor de media y la app tienen pruebas y una instalación local de desarrollo, pero aún faltan validación física, endurecimiento y distribución. Consulta el [estado actual](docs/STATUS.md) y los [requisitos para una release](docs/release.md).
+> **En desarrollo.** El motor de media y la app tienen pruebas y una primera descarga para Windows, pero aún faltan validación física, endurecimiento y distribución. Consulta el [estado actual](docs/STATUS.md) y los [requisitos para una release](docs/release.md).
 
 <img src="docs/images/nuun-compacto.png" alt="Vista compacta de nüün en Flujo, con el respaldo en MEDIA, la copia para editar en EDICION y la limpieza de la tarjeta después de verificar" width="440">
 
 *Entrada → Flujo → Resultado: destinos y plan juntos, con una autorización final para respaldar y liberar. Ventana nativa y datos ficticios.*
+
+## Descargar
+
+[Descarga nüün para Windows](https://github.com/nu9ve/nuun/releases/tag/v0.1.0.12), para Windows 11 de 64 bits. Es una versión temprana: en Windows no se ha probado con una tarjeta ni un disco USB reales, así que empieza con una copia de tus archivos. Todavía no tiene una firma pública: Windows avisa (**Más información → Ejecutar de todas formas**) y, la primera vez, el instalador pide confiar en el certificado de nu9ve, con permiso de administrador. La página de la descarga explica cada paso y cómo contarnos qué pasó.
+
+Para la Mac todavía no hay descarga: [se compila](docs/operations.md).
 
 ## Media y almacenamiento
 
