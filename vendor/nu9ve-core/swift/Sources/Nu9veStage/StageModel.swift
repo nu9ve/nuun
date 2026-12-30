@@ -13,6 +13,10 @@ final class StageModel {
     @ObservationIgnored let frame = StageFrame()
     @ObservationIgnored let moves: Bool
     private(set) var page = Page.welcome
+    /// The welcome page as the app and its folder, for whoever prefers to drag.
+    private(set) var arranging = false
+    /// The disk image to eject at the end, if it came from one.
+    @ObservationIgnored let disk: URL?
     private(set) var percent = 0
     private(set) var found: SelfInstall.Found
     private(set) var muted: Bool
@@ -26,12 +30,17 @@ final class StageModel {
     /// Closes the window; true when the entrance to the app is still sounding.
     @ObservationIgnored var close: (_ entering: Bool) -> Void = { _ in }
     @ObservationIgnored private var painters: [String: StagePainter] = [:]
+    @ObservationIgnored private let pictures: [String: NSImage]
+    @ObservationIgnored weak var window: NSWindow?
 
     init(install: SelfInstall, spec: StageSpec, moves: Bool, silent: Bool) {
         (self.install, self.spec, self.moves) = (install, spec, moves)
+        pictures = spec.styles.reduce(into: [:]) { all, style in all[style.id] = style.picture.flatMap(NSImage.init(contentsOf:)) }
         found = install.found()
+        disk = install.disk
         muted = silent
         style = spec.styles.first { $0.id == spec.first } ?? spec.styles[0]
+        frame.sounds = { [weak self] in self?.effect($0, gain: Float($1)) }
         painter = paint(style)
         look()
     }
@@ -39,7 +48,29 @@ final class StageModel {
     var version: String { SelfInstall.version(of: install.source) ?? "" }
     var canInstall: Bool { wait == nil && !leaving }
 
+    func say(_ es: String, _ en: String) -> String { spec.language(es, en) }
+
+    func picture(of style: StageStyle) -> NSImage? { pictures[style.id] }
+    /// The icon of the chosen style, or the one the app has.
+    var icon: NSImage { picture(of: style) ?? NSWorkspace.shared.icon(forFile: install.source.path) }
+
+    /// Where the mouse is over the drawing; nil when another window is there. Asked and not told: a view over the drawing
+    /// keeps the mouse from the ones under it, and a window that is not in front hears nothing.
+    func pointer() -> CGPoint? {
+        guard moves, let window, window.isVisible else { return nil }
+        let mouse = NSEvent.mouseLocation
+        guard let at = Self.point(mouse, in: window.frame, of: spec.size),
+              NSWindow.windowNumber(at: mouse, belowWindowWithWindowNumber: 0) == window.windowNumber else { return nil }
+        return at
+    }
+    /// From the screen, where y goes up, to the units of the drawing.
+    static func point(_ mouse: NSPoint, in frame: NSRect, of size: CGSize) -> CGPoint? {
+        guard frame.width > 0, frame.height > 0, frame.contains(mouse) else { return nil }
+        return CGPoint(x: (mouse.x - frame.minX) * size.width / frame.width, y: (frame.maxY - mouse.y) * size.height / frame.height)
+    }
+
     func start() {
+        if picture(of: style) != nil { NSApp.applicationIconImage = icon }
         sound.turn(!muted)
         play(style)
         guard spec.before != nil, !install.demo else { return }
@@ -70,14 +101,22 @@ final class StageModel {
     func choose(_ next: StageStyle) {
         guard next.id != style.id, page == .welcome, !leaving, let painter = paint(next) else { return }
         (style, self.painter) = (next, painter)
+        if picture(of: next) != nil { NSApp.applicationIconImage = icon }
         effect("shift")
         play(next)
+    }
+
+    func arrange(_ on: Bool) {
+        guard page == .welcome, !leaving else { return }
+        effect("select")
+        arranging = on
     }
 
     func begin() {
         guard page != .installing, !leaving else { return }
         look()
         guard wait == nil else { return }
+        arranging = false
         if !install.demo, let open = install.running() { open.terminate() }
         effect("start")
         page = .installing
@@ -118,7 +157,7 @@ final class StageModel {
         effect("done")
     }
     private func fail(_ error: any Error) {
-        page = .failed(error.localizedDescription)
+        page = .failed((error as? SelfInstall.Failure)?.text(spec.language) ?? error.localizedDescription)
         frame.step = .welcome
         (progress, percent) = (0, 0)
         sound.set(energy: 0)
@@ -146,8 +185,9 @@ final class StageModel {
     }
 
     /// A step as a still, for `StageInstaller.picture`.
-    func pose(_ page: Page, progress: Double) {
+    func pose(_ page: Page, progress: Double, arranging: Bool = false) {
         self.page = page
+        self.arranging = arranging
         self.progress = progress
         percent = Int(progress * 100)
         switch page {

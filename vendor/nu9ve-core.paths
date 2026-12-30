@@ -83,6 +83,9 @@ scripts/check-boundary.sh
 # Firma y notarización de las apps de Mac (prácticas §2.1): build_media_app.py e install_media_app.py lo importan.
 scripts/nu9ve_sign.py
 scripts/test-nu9ve-sign.py
+# La ventana del .dmg (prácticas §2.2), desde el 2026-12-29: nu9ve_sign.py la pide con --window.
+scripts/nu9ve_dmg.py
+scripts/test-nu9ve-dmg.py
 
 # Los dos íconos de la app (nu9ve-icon-v1): el generador corre al empaquetar (build_media_app.py) hacia una carpeta
 # fuera de git; nada de lo generado se guarda aquí.
