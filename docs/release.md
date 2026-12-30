@@ -15,9 +15,24 @@ Current verdict: **development implementation, not release ready**. Evidence is 
 | Camera and filesystem | Small real Sony/H6/DJI trials, external mount/reconnect and ExFAT/HFS+ behavior. Sony action-required is honest but not a completed automated-camera-cleanup release gate. |
 | Catalog durability | Restore/recovery, stable human decisions, project aliases, secondary locations and recovered work ownership survive documented failure/migration scenarios. |
 | Native acceptance | Idle CPU/RSS/IO/wakeups, active copy/capture contention, cancel/quit/update, event loss/wake/remount, Accessibility and first-run flows. |
-| Distribution | Licenses bundled; the engine, the agent and the app signed correctly; Developer ID, notarization/stapling and Gatekeeper clean-user acceptance. No implicit Homebrew/system-Python/checkout dependency. |
+| Distribution | Third-party licenses bundled and opened from About (done in the bundle); the engine, the agent and the app signed correctly; Developer ID, notarization/stapling and Gatekeeper clean-user acceptance. No implicit Homebrew/system-Python/checkout dependency. |
 
 The builder [script](../scripts/build_media_app.py) creates an ad-hoc or identity-signed development app with the Rust engine and the suite agent; since F5 (g) it bundles no Python. It does not notarize the app, implement an updater or certify camera behavior. Its output correctly reports `release_ready: false`.
+
+## The Mac download
+
+```sh
+zsh scripts/release.sh --check   # what is missing, without network
+zsh scripts/release.sh
+```
+
+It builds from a clean commit, whose hash is the build id, signs with Developer ID, notarizes, and leaves `nuun-<version>.dmg`, its `.sha256` and `nuun-<version>-macos.json` in `releases/`, outside git. It never writes over a version and publishes nothing: that is [`nu9ve_release.py`](../vendor/nu9ve-core/scripts/nu9ve_release.py), and only when the user asks. The rules are the [suite's](../vendor/nu9ve-core/docs/practices.md#22-publicar-una-release). None has been made yet.
+
+- **The app is its own installer** (`native/Nuun/Sources/Nuun/Installer`, on the core's [`Nu9veStage`](../vendor/nu9ve-core/swift/README.md#nu9vestage-instalarse-desde-el-disco)). The disk carries only `nuun.app`; opened from there it shows the platform board of the Windows Setup, with the same art and music, and copies itself to Aplicaciones. It speaks Spanish or English, as the app does; its words are in `NuunInstaller.swift` and `BoardScene.Words`, where a test checks that they fit the flaps. The word «andén» is part of the drawing. It replaces the installed copy, also one with a former name, and never closes an open nüün: it may be copying, so it waits. `NUUN_INSTALLER=demo` shows it without installing, and an absolute path installs there.
+- **To see the pages without opening it:** `NUUN_INSTALLER_PICTURES=<folder> swift test --package-path native/Nuun --filter InstallerTests`. `NUUN_WRITE_WINDOW=1` draws the window of the disk again (`native/Nuun/packaging/window`).
+- **A disk to try, without Apple:** `nu9ve_dmg.py <nuun.app> <out.dmg> --window native/Nuun/packaging/window`, from the pinned core.
+- **Third-party licenses:** `ThirdParty.txt`, written by the core's `nu9ve_notices.py` from the engine's crates and the Rust standard library. The build stops if one has no license.
+- **Rust is the pinned one** (`engine/rust-toolchain.toml`), whatever `cargo` comes first on `PATH`, and the binaries do not name the folder of whoever compiled them.
 
 ## Release record
 

@@ -555,6 +555,8 @@ private extension NSToolbarItem.Identifier {
 
 @main enum MediaApplication {
     @MainActor static func main() {
+        // Before anything reads or writes the person's settings: from its disk image, nüün installs itself.
+        if let install = NuunInstaller.offered(), let assets = NuunInstaller.assets { return NuunInstaller.run(install, assets: assets) }
         let app = NSApplication.shared, delegate = AppDelegate()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }

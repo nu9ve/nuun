@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vendor' / 'nu9ve-c
 import nu9ve_sign  # noqa: E402
 
 VERSION = '0.2.0'
+# nu9ve-icon-v1 §1: the names a person may look for it by, besides the one shown. The last ones are former names.
+ALIASES = ['nuun', 'MediaBender', 'Media Bender', 'BendMedia', 'Bend Media', 'nun', 'creator utils', 'n creator utils', 'Nu9ve Media']
+# What the installer draws and plays (native/Nuun/Sources/Nuun/Installer): the files of the Windows Setup.
+INSTALLER_ART = Path('native/windows/Nuun.Setup/Assets')
+INSTALLER_STYLES = {'moderno': ['tablero.jpg', 'tablero-alfa.png', 'viga.jpg', 'viga-alfa.png'],
+                    'cartel': ['tablero.jpg', 'tablero-alfa.png']}
+INSTALLER_COMMON = ['junta.png', 'paletas.png', 'calma.m4a', 'lleno.m4a', 'efectos.m4a']
 
 # What the core's make-icons.py needs (its header): two Python modules in *this* interpreter, since it runs with
 # sys.executable, and two Homebrew tools. Checked before building so a missing piece fails in a second with a
@@ -66,6 +74,31 @@ def require_icon_tools():
                  + '\n  - '.join(problems))
 
 
+def installer_files():
+    """(style, file) of everything the self-installer needs."""
+    return [(style, name) for style, own in INSTALLER_STYLES.items() for name in own + INSTALLER_COMMON]
+
+
+def rust_environment(repo, environment=None, home=None):
+    """The compiler of engine/rust-toolchain.toml, first on PATH: a cargo from Homebrew does not read that file, and
+    nu9ve_notices.py needs the notices that rustup leaves beside it. And no trace of whoever compiled: the paths in the
+    panics say «home». CARGO_ENCODED_RUSTFLAGS takes the place of any rustflags of ~/.cargo."""
+    home = home or Path.home()
+    environment = dict(os.environ if environment is None else environment)
+    channel = re.search(r'^channel = "(.+)"$', (repo / 'engine/rust-toolchain.toml').read_text(encoding='utf-8'), re.M).group(1)
+    tools = home / '.rustup/toolchains' / (channel + '-aarch64-apple-darwin') / 'bin'
+    if not (tools / 'cargo').is_file(): sys.exit('The Rust compiler of this repo is missing: rustup toolchain install ' + channel)
+    flags = ['--remap-path-prefix=%s=home' % home, '--remap-path-prefix=%s=nuun' % repo]
+    return dict(environment, PATH=str(tools) + os.pathsep + environment.get('PATH', ''), CARGO_ENCODED_RUSTFLAGS='\x1f'.join(flags))
+
+
+def commit_id(repo, run=subprocess.run):
+    """The commit a release comes from; a tree with changes is not one."""
+    ask = lambda *words: run(['git', '-C', str(repo), *words], check=True, capture_output=True, text=True).stdout.strip()
+    if ask('status', '--porcelain'): sys.exit('A release is built from a commit: there are changes in the tree.')
+    return ask('rev-parse', '--short=12', 'HEAD')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True, help='New .app path; an existing output is never removed')
@@ -74,12 +107,16 @@ def main():
     parser.add_argument('--identity', help='Signing identity (Apple Development or Developer ID, by name or SHA-1); ad-hoc if omitted')
     parser.add_argument('--screens', action='store_true',
                         help='The app of the screen catalog (docs/development.md): debug, no engine, no agent, its own bundle id')
+    parser.add_argument('--release', action='store_true',
+                        help='For scripts/release.sh: from a clean tree, and the build id is its commit')
     args = parser.parse_args()
     if args.screens: args.configuration = 'debug'  # the demo data is compiled only in debug
     repo = Path(__file__).resolve().parents[1]
     output = Path(args.output).absolute()
     if output.exists() or output.is_symlink(): parser.error('Output exists; choose a new artifact path')
+    commit = commit_id(repo) if args.release else None
     require_icon_tools()
+    rust = None if args.screens else rust_environment(repo)  # before the long build: it may stop here
     if not args.skip_build:
         subprocess.run(['swift', 'build', '--package-path', str(repo / 'native/Nuun'), '-c', args.configuration], check=True)
     result = subprocess.run(['swift', 'build', '--package-path', str(repo / 'native/Nuun'), '-c', args.configuration, '--show-bin-path'],
@@ -106,6 +143,8 @@ def main():
     # Spanish is the development language (keys); other languages ship as .lproj tables.
     for table in sorted((repo / 'native/Nuun/Localization').glob('*.lproj')):
         shutil.copytree(table, resources / table.name)
+        # The bundle is nuun.app, which anyone can type. The Finder shows nüün only if CFBundleDisplayName is the file's name.
+        (resources / table.name / 'InfoPlist.strings').write_text('"CFBundleDisplayName" = "nüün";\n"CFBundleName" = "nüün";\n', encoding='utf-8')
     if args.screens:
         # Never the installed app's identity, nor its `nuun://`: the system must not take this bundle for nüün.
         info = {'CFBundleIdentifier': 'app.nu9ve.media.screens', 'CFBundleName': 'nüün', 'CFBundleExecutable': 'Nuun',
@@ -118,7 +157,7 @@ def main():
         return
     backend = resources / 'backend'; backend.mkdir()
     # The Rust engine answers every read and write (F5 e); the bundle carries no Python, media/ nor manager/ (F5 g).
-    subprocess.run(['cargo', 'build', '--release', '--offline', '--manifest-path', str(repo / 'engine/Cargo.toml')], check=True)
+    subprocess.run(['cargo', 'build', '--release', '--offline', '--manifest-path', str(repo / 'engine/Cargo.toml')], check=True, env=rust)
     engine = backend / 'nuun-engine'
     shutil.copy2(repo / 'engine/target/release/nuun-engine', engine)
     engine.chmod(0o755)
@@ -127,31 +166,38 @@ def main():
     # `nu9ve agent install --by nuun --auto` and `agent state` at launch and, when the person asks in Settings,
     # `agent install --by nuun`; never `serve`.
     subprocess.run(['cargo', 'build', '--release', '--offline', '--manifest-path', str(repo / 'engine/Cargo.toml'),
-                    '-p', 'nu9ve-mcp', '--bin', 'nu9ve'], check=True)
+                    '-p', 'nu9ve-mcp', '--bin', 'nu9ve'], check=True, env=rust)
     agent = backend / 'nu9ve'
     shutil.copy2(repo / 'engine/target/release/nu9ve', agent)
     agent.chmod(0o755)
     subprocess.run([str(agent), '--version'], check=True, capture_output=True)
+    # MIT, BSD and ISC ask for their text in every copy; About opens it (practices §2.2). Fails if one has no license.
+    subprocess.run([sys.executable, '-I', str(repo / 'vendor/nu9ve-core/scripts/nu9ve_notices.py'), str(resources / 'ThirdParty.txt'),
+                    '--app', 'nüün', '--target', 'aarch64-apple-darwin', '--workspace', str(repo / 'engine/Cargo.toml')], check=True, env=rust)
+    for style, name in installer_files():
+        (resources / 'Installer' / style).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo / INSTALLER_ART / style / name, resources / 'Installer' / style / name)
     fingerprint = hashlib.sha256()
     inputs = [repo / name for name in ['scripts/build_media_app.py', 'native/Nuun/Package.swift',
                                         'vendor/nu9ve-core/swift/Package.swift', 'vendor/nu9ve-core/brand/fonts.json']]
     inputs.extend(p for folder in ('vendor/nu9ve-core/brand/scripts', 'vendor/nu9ve-core/brand/sources')
                   for p in (repo / folder).rglob('*') if p.is_file())
     for folder in ['native/Nuun/Sources', 'native/Nuun/Localization',
-                   'vendor/nu9ve-core/swift/Sources/Nu9veTheme']:
+                   'vendor/nu9ve-core/swift/Sources']:
         inputs.extend(p for p in (repo / folder).rglob('*') if p.suffix in {'.swift', '.strings', '.stringsdict'})
     inputs.extend(p for p in (repo / 'engine').rglob('*') if 'target' not in p.relative_to(repo / 'engine').parts
                   and (p.suffix in {'.rs', '.json'} or p.name in {'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml'}))
+    inputs.extend(repo / INSTALLER_ART / style / name for style, name in installer_files())
     inputs.extend(p for p in (repo / 'vendor/nu9ve-core/rust').rglob('*') if p.suffix == '.rs' or p.name == 'Cargo.toml')
     for path in sorted(inputs):
         fingerprint.update(str(path.relative_to(repo)).encode()); fingerprint.update(b'\0'); fingerprint.update(path.read_bytes())
-    build_id = fingerprint.hexdigest()[:12]
-    info = {'CFBundleIdentifier': 'app.nu9ve.media', 'CFBundleName': 'nüün', 'CFBundleDisplayName': 'nüün',
+    build_id = commit or fingerprint.hexdigest()[:12]
+    info = {'CFBundleIdentifier': 'app.nu9ve.media', 'CFBundleName': 'nüün', 'CFBundleDisplayName': 'nuun',
             'CFBundleExecutable': 'Nuun', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': VERSION,
             'CFBundleVersion': '1', 'LSMinimumSystemVersion': '15.0', 'CFBundleDevelopmentRegion': 'es', 'CFBundleLocalizations': ['es', 'en'], 'LSUIElement': True,
             'CFBundleIconFile': 'AppIcon.icns', 'LSApplicationCategoryType': 'public.app-category.productivity',
             'NSHumanReadableCopyright': '© 2026 nu9ve',
-            'LSHasLocalizedDisplayName': True, 'Nu9veSearchAliases': ['nuun', 'nun', 'creator utils'],
+            'LSHasLocalizedDisplayName': True, 'CFBundleAlternateNames': ALIASES, 'MDItemKeywords': ', '.join(ALIASES),
             'NSHighResolutionCapable': True, 'NSRemovableVolumesUsageDescription': 'Respaldar y organizar media de tus tarjetas y discos elegidos.',
             # nu9ve-mcp-v1 §2 «Mostrar»: `nuun://show?view=…` (ShowRequest.swift, docs/mcp.md).
             'CFBundleURLTypes': [{'CFBundleURLName': 'app.nu9ve.media.show', 'CFBundleURLSchemes': ['nuun']}],

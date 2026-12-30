@@ -51,6 +51,8 @@ let package = Package(
                                                        // Nu9veControls (nu9ve/core): the slider and the figure of a number.
                                                        .product(name: "Nu9veControls", package: "swift"),
                                                        .product(name: "Nu9veFormat", package: "swift"),
+                                                       // Nu9veStage (nu9ve/core): the app as its own installer, from its disk image.
+                                                       .product(name: "Nu9veStage", package: "swift"),
                                                        .product(name: "Nu9veCommands", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           // The app itself, for its rows with the core's controls.
@@ -73,6 +75,7 @@ let package = Package(
                                                           .product(name: "Nu9veAgentLink", package: "swift"),
                                                           .product(name: "Nu9veAgentLinkTesting", package: "swift"),
                                                           .product(name: "Nu9veAgentOffer", package: "swift"),
+                                                          .product(name: "Nu9veStage", package: "swift"),
                                                           .product(name: "Nu9veCommands", package: "swift")],
                     exclude: ["Fixtures"])
     ]

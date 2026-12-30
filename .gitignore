@@ -26,3 +26,6 @@ vendor/.nu9ve-core-build/
 
 # nu9ve-bench-v1: registros locales de benchmarks (scripts/engine_bench.py)
 /bench/
+
+# Signed downloads of scripts/release.sh, published apart
+/releases/

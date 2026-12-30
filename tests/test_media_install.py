@@ -30,6 +30,38 @@ class IconToolPreflightTests(unittest.TestCase):
         self.assertEqual(problems, ['magick is not on PATH (brew install imagemagick).'])
 
 
+class BundleTests(unittest.TestCase):
+    repo = Path(__file__).resolve().parents[1]
+
+    def test_the_installer_finds_its_art_and_music(self):
+        files = builder.installer_files()
+        self.assertEqual({style for style, _ in files}, {'moderno', 'cartel'})
+        self.assertEqual([str(name) for style, name in files if not (self.repo / builder.INSTALLER_ART / style / name).is_file()], [])
+
+    def test_rust_is_the_pinned_one_and_does_not_say_who_compiled(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            repo = home / 'code/nuun'
+            (repo / 'engine').mkdir(parents=True)
+            (repo / 'engine/rust-toolchain.toml').write_text('[toolchain]\nchannel = "1.2.3"\n')
+            with self.assertRaisesRegex(SystemExit, 'rustup toolchain install 1.2.3'):
+                builder.rust_environment(repo, {'PATH': '/bin'}, home=home)
+            tools = home / '.rustup/toolchains/1.2.3-aarch64-apple-darwin/bin'
+            tools.mkdir(parents=True)
+            (tools / 'cargo').touch()
+            env = builder.rust_environment(repo, {'PATH': '/bin'}, home=home)
+            self.assertEqual(env['PATH'], str(tools) + ':/bin')
+            # rustc takes the last one that matches: the checkout goes after the home it lives in.
+            self.assertEqual(env['CARGO_ENCODED_RUSTFLAGS'].split('\x1f'),
+                             ['--remap-path-prefix=%s=home' % home, '--remap-path-prefix=%s=nuun' % repo])
+
+    def test_a_release_only_comes_from_a_commit(self):
+        with self.assertRaisesRegex(SystemExit, 'changes in the tree'):
+            builder.commit_id(self.repo, run=lambda *_, **__: SimpleNamespace(stdout=' M a.py\n'))
+        answers = iter(['', 'abc123def456\n'])
+        self.assertEqual(builder.commit_id(self.repo, run=lambda *_, **__: SimpleNamespace(stdout=next(answers))), 'abc123def456')
+
+
 class AppInstallTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

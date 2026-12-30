@@ -15,6 +15,17 @@ extension AppIdentity {
 struct NuunAboutView: View {
     @Environment(\.creatorPalette) private var palette
     var body: some View {
+        VStack(spacing: 0) {
+            about
+            // Only the bundle has it (scripts/build_media_app.py).
+            if let notices = Bundle.main.url(forResource: "ThirdParty", withExtension: "txt") {
+                Button("Licencias de terceros") { NSWorkspace.shared.open(notices) }
+                    .buttonStyle(Nu9veButtonStyle()).padding(.bottom, 16)
+            }
+        }
+    }
+
+    private var about: some View {
         AboutView(identity: .nuun,
                   colors: ShellColors(background: palette.canvas, text: palette.ink, secondaryText: palette.muted,
                                       accent: palette.accentText, isDark: palette.dark),
