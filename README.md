@@ -12,9 +12,11 @@ En macOS está en uso diario. La app nativa usa sólo el motor de Rust, sin Pyth
 
 ## Descargar
 
+[Descarga nüün para Mac](https://github.com/nu9ve/nuun/releases/tag/v0.2.0), para Apple Silicon con macOS 15 o posterior, firmada y notarizada por Apple: se instala con doble clic. Es una versión temprana: empieza con una copia de tus archivos.
+
 [Descarga nüün para Windows](https://github.com/nu9ve/nuun/releases/tag/v0.1.0.13), para Windows 11 de 64 bits. Es una versión temprana: en Windows no se ha probado con una tarjeta ni un disco USB reales, así que empieza con una copia de tus archivos. Todavía no tiene una firma pública: Windows avisa (**Más información → Ejecutar de todas formas**) y, la primera vez, el instalador pide confiar en el certificado de nu9ve, con permiso de administrador. La página de la descarga explica cada paso y cómo contarnos qué pasó.
 
-Para la Mac todavía no hay descarga: [se compila](docs/operations.md).
+También [se compila](docs/operations.md).
 
 ## Media y almacenamiento
 
