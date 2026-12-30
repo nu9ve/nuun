@@ -2016,6 +2016,9 @@ enum OperationScope { case ingest, library, space, settings, source }
             || (plan == nil && units.isEmpty && !discoveryLoading && project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
     }
     func mountChanged(arrival: String? = nil) {
+        // An app's installer is a disk image: the disks are read again, and nothing opens. In the test environment
+        // (scripts/sandbox.py) the cards are images too.
+        let arrival = arrival.flatMap { sandbox == nil && DiskImages.holds($0) ? nil : $0 }
         if let arrival {
             notifiedCards.remove(arrival); cardArrivals[arrival] = Date()
             if pendingCardArrival == nil || removableUnregistered(arrival) { pendingCardArrival = arrival }

@@ -194,7 +194,7 @@ Los nombres son los de la app. El detalle por vista, con sus métodos RPC, está
 
 - **Menús:** nüün, Archivo, Edición, Ver, Ingreso y Ventana, todos desde el catálogo de comandos (`NuunCore/Commands.swift`).
 - **Ícono en la barra de menús:** Abrir, Importador rápido, Cancelar operación, Ajustes, Silenciar y Salir. Marca «…» cuando trabaja y «•» cuando algo pide atención.
-- **Al montar una SD:** se abre el compacto (`NSWorkspace` didMount).
+- **Al montar una SD:** se abre el compacto (`NSWorkspace` didMount). Un disco de instalación (`.dmg`) no abre nada (`NuunCore/DiskImages.swift`).
 - **devyat:** FSEvents vigila su biblioteca.
 - **Enlaces `nuun://show`:** los usa el MCP para llevar la app a un lugar.
 
