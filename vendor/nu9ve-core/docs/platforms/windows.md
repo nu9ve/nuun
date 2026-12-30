@@ -8,9 +8,9 @@ Estado: **guía.** Las **reglas** están en [apps de Windows v1](../../contracts
 | --- | --- | --- | --- | --- |
 | **nove** | C#/WinUI 3 nativo | Rust por named pipe | MSIX de desarrollo; host de fondo, avisos, MCP; QA por UI Automation | nove (privado) |
 | **curado** | Tauri + WebView2 | Rust (`audio-engine`) | Compila y pasa pruebas en Windows 11; NSIS y MSI generados; no escuchado en Windows | `curado/docs/WINDOWS.md` |
-| **nüün** | C#/WinUI 3 nativo | Rust en migración ([`engine/`](https://github.com/nu9ve/n-creator-utils/blob/master/engine/README.md)); Python en Mac | Shell, cinco skins, Ingreso/Flujos/Biblioteca/Ajustes/Acerca de. Con el motor de Rust muestra los datos reales del PC (`snapshot`, destinos, tarjetas montadas y su contenido) y registra destinos; `--maqueta` para demos. Setup con forma; MSIX empaquetado sin firmar | [`native/windows`](https://github.com/nu9ve/n-creator-utils/blob/master/native/windows/README.md) |
+| **nüün** | C#/WinUI 3 nativo | Rust en migración ([`engine/`](https://github.com/nu9ve/nuun/blob/main/engine/README.md)); Python en Mac | Shell, cinco skins, Ingreso/Flujos/Biblioteca/Ajustes/Acerca de. Con el motor de Rust muestra los datos reales del PC (`snapshot`, destinos, tarjetas montadas y su contenido) y registra destinos; `--maqueta` para demos. Setup con forma; MSIX empaquetado sin firmar | [`native/windows`](https://github.com/nu9ve/nuun/blob/main/native/windows/README.md) |
 
-nüün en Windows **lee** discos con el motor de Rust, que tiene su propio backend de volúmenes de Windows, y el motor ya planea, copia con verificación sin caché y reanuda tarjetas por línea de comandos. La **ventana** todavía no planea ni aplica: `RpcEngine` responde `not_on_windows` ([STATUS](https://github.com/nu9ve/n-creator-utils/blob/master/docs/STATUS.md#por-área)). Nada se ha probado con una tarjeta real.
+nüün en Windows **lee** discos con el motor de Rust, que tiene su propio backend de volúmenes de Windows, y el motor ya planea, copia con verificación sin caché y reanuda tarjetas por línea de comandos. La **ventana** todavía no planea ni aplica: `RpcEngine` responde `not_on_windows` ([STATUS](https://github.com/nu9ve/nuun/blob/main/docs/STATUS.md#por-área)). Nada se ha probado con una tarjeta real.
 
 ## 2. Stack y versiones
 
@@ -121,7 +121,8 @@ flowchart TB
 | `ui-invoke.ps1` | Recorrer e invocar por UI Automation, el árbol de Narrador | nove |
 | `make-icons.ps1` | `-App <clave>`: corre el generador de `brand/` en el PC (`py -3 -I`) y deja `app.ico` por variante y los logos del MSIX; `-Source <png>`: lo mismo desde otro PNG, con System.Drawing | nove (escritor de .ico) |
 | `index-assets.ps1` | Registra los logos en `resources.pri`: sin eso la barra de tareas achica el ícono y le pone una placa del color de acento. Con `-New` lo crea para una app que no es WinUI | — |
-| `package-msix.ps1` | `-NoSign` empaqueta en `dist\windows\unsigned\` y valida el manifiesto; `-Identity` sube la revisión sobre la instalada; comprueba los `Assets\…` del manifiesto antes de `makeappx` | nove |
+| `package-msix.ps1` | `-NoSign` empaqueta en `dist\windows\unsigned\` y valida el manifiesto; `-Identity` sube la revisión sobre la instalada; comprueba los `Assets\…` del manifiesto antes de `makeappx`, y que nada del paquete pida una DLL de Visual C++ que no lleva | nove |
+| `private-paths.ps1` | Antes de compilar, `Set-PrivatePaths`: sin la carpeta de quien compila y con el runtime de Visual C++ dentro; después, las dos comprobaciones | — |
 
 ## 9. Paquete e instalador con identidad
 
@@ -137,6 +138,15 @@ flowchart TB
 - Cada app elige su forma según su identidad ([tema §7](../../contracts/nu9ve-theme-v1.md#7-identidad-de-cada-app)), sin marcas protegidas. Propuestas por decidir: nove con la vela latina o la rosa de los vientos; curado con un disco o un cassette; kyu con el visor de una cámara.
 - Una app de Tauri se empaqueta igual: `package-msix.ps1 -Built <carpeta>` en vez de `-Project`, y su Setup con `-SetupProject`. Con el NSIS de Tauri se personalizan icono, cabecera, barra lateral, idiomas y plantilla. Ver [curado/docs/SUITE-WINDOWS.md](https://github.com/nu9ve/curado/blob/main/docs/SUITE-WINDOWS.md).
 - El tema de un instalador NSIS (paleta y tipografía por defines, alto contraste, la app abierta no se cierra a la fuerza, `/DEMO`) está en [`windows/installer`](../../windows/installer/README.md), con un ejemplo que compila cada macro. Entra en una plantilla de Tauri por su ranura `installerHooks`.
+
+### El runtime de Visual C++
+
+Un Windows recién instalado no trae `VCRUNTIME140.dll` ni `MSVCP140.dll`, y Rust pide la primera por omisión. En un PC con un compilador, o con otro programa que la instaló, no se nota: la app abre ahí y falla en el de otra persona, a veces sólo cuando la ventana llama a su motor.
+
+- **Lo de Rust lo lleva dentro.** `Set-PrivatePaths` (`private-paths.ps1`) compila con `-Ctarget-feature=+crt-static`, también el C y C++ de los crates que usan `cc` o `cmake`. Una biblioteca ya compilada con `/MD` no enlaza bien así: se compila desde su fuente o lleva sus DLL al lado. Una app que no carga ese script pone la opción en su `.cargo\config.toml` o en `CARGO_ENCODED_RUSTFLAGS`, que reemplaza a la primera.
+- **Lo comprueba el empaquetado.** `Assert-NoMissingRuntime` lee qué DLL pide cada `.exe` y `.dll` del paquete, y `package-msix.ps1` se detiene si falta una de Visual C++, también con lo compilado antes. No ve lo que un programa carga por su nombre mientras corre, lo que baja después, ni lo que va dentro de un Setup de un solo archivo.
+- **Lo que se baja después lleva las suyas.** El corredor de voz a texto las pide y no las trae: el almacén de modelos se las deja al lado ([voz a texto §3.1](../../contracts/nu9ve-speech-v1.md#31-el-runtime-de-visual-c)). Por eso compilar el agente pide las herramientas de C++ 14.52 o posteriores, con su `VC\Redist`. `Assert-NoMissingRuntime` sirve también sobre una carpeta ya bajada.
+- **A mano:** `dumpbin /dependents <archivo>`, de las herramientas de Visual Studio. `api-ms-win-crt-*` y `ucrtbase` sí vienen con Windows.
 
 ### Piezas comunes del Setup y scripts
 
@@ -168,6 +178,7 @@ Lo que nüün y nove repetían vive en el core desde el 2026-12-20: las piezas d
 | Tareas huérfanas al desinstalar (nove) | Task Scheduler no se va con el MSIX | `StartupTask` del manifiesto, deshabilitado hasta Ajustes |
 | `Invoke-CommandInDesktopPackage` sin entorno (nove) | No hereda variables | Probar el paquete instalado lanzando su exe por ruta con la variable de QA |
 | Instalación «perdida» en `Packages\…\LocalCache` (curado) | Un agente empaquetado como MSIX virtualiza `AppData` de sus hijos | Construir desde el agente; **instalar a mano** desde el Explorador |
+| Un motor en Rust que abría en el PC de desarrollo pedía `VCRUNTIME140.dll`, que un Windows nuevo no trae | Rust enlaza por omisión el runtime de Visual C++ como DLL | [`crt-static` y la comprobación del paquete](#el-runtime-de-visual-c) |
 | CRLF rompía el formateo (curado) | `core.autocrlf=true` | `.gitattributes` con LF |
 | Python colgado antes de cargar numpy (curado) | Un hilo bloqueado en stdin síncrono | El worker vigila el proceso padre, no stdin |
 | Enlaces a otros repos rotos en Windows | Rutas relativas pensadas para la disposición de carpetas de Mac (`../../../../ai/<app>`) | Nombrar el repo y la ruta dentro de él (`<app>: docs/decisions.md`); un enlace relativo vale sólo si ambos repos están en la misma carpeta |
@@ -200,4 +211,4 @@ Lo que nüün y nove repetían vive en el core desde el 2026-12-20: las piezas d
 - **Voz a texto en Windows** ([contrato](../../contracts/nu9ve-speech-v1.md)): el agente 0.21.1 instala el modelo y transcribe una grabación con whisper.cpp, sin Python. Un `.m4a` se lee con Media Foundation. Probado con whisper.cpp y el modelo `small` reales; en un procesador sin AVX2 es lento (§8 del contrato).
 - **Los sonidos en Windows** ([sonido §4](../../contracts/nu9ve-sound-v1.md#4-cómo-llegan-los-sonidos-a-cada-app)): `nu9ve-sound-export` escribe el paquete en el PC, sin Mac. Falta escucharlo.
 - **El cliente del agente y la cuenta en C#** ([guía](../../windows/README.md#el-agente-y-la-cuenta)): `AgentLink`, `AccountClient`, `SuiteAccountStore`, `AgentOffer` y sus vistas. Probado en el PC con la cuenta falsa, con el agente 0.16.1 real en carpetas de QA (instalar, y leer la cuenta sin sesión) y con las vistas dibujadas en Cristal y Terminal. Falta una sesión real, Narrador y verlo dentro de una app; ninguna lo usa todavía.
-- Motor de nüün en Windows: ver [¿Pasar el motor a Rust?](https://github.com/nu9ve/n-creator-utils/blob/master/docs/platforms/rust-engine.md) para la opción de un motor común; MCP de cada app: [nu9ve-mcp-v1](../../contracts/nu9ve-mcp-v1.md).
+- Motor de nüün en Windows: ya corre con el de Rust; MCP de cada app: [nu9ve-mcp-v1](../../contracts/nu9ve-mcp-v1.md).

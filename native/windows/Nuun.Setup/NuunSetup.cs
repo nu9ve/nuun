@@ -41,6 +41,10 @@ static class NuunSetup
     static readonly (string Label, string Text) credits =
         ("Atribuciones", "Windows App SDK, .NET y Win2D (MIT, Microsoft) · las bibliotecas de Rust del motor, con sus licencias. Dibujos y música: nüün.");
 
+    // Microsoft lets an app carry these parts if whoever installs it agrees to terms that protect them.
+    static readonly (string Label, string Text) terms =
+        ("Términos", "Lleva partes del runtime de Visual C++ de Microsoft. Al instalar aceptas sus términos: visualstudio.microsoft.com/license-terms/vs2022-cruntime. También están en Acerca de nüün, Licencias de terceros.");
+
     /// <param name="isDemo">Without a package: it installs nothing, and says so.</param>
     public static StageSpec Spec(bool isDemo) => new()
     {
@@ -77,13 +81,13 @@ static class NuunSetup
         What = "Trae tus fotos y videos, los respalda y los deja listos.",
         Facts = [("Dónde", "Sólo para tu usuario, sin administrador"), ("Tus datos", "Tus archivos y tu catálogo no se tocan")],
         Details = isDemo
-            ? [("Demostración", "Esta ventana sólo enseña cómo se instala nüün: no escribe nada en tu equipo."), credits]
+            ? [("Demostración", "Esta ventana sólo enseña cómo se instala nüün: no escribe nada en tu equipo."), credits, terms]
             :
             [
                 ("Qué cambia", "Se instala como paquete de Windows, sólo para tu usuario. Se quita desde Configuración, Aplicaciones; tus archivos, tu catálogo y tus ajustes se quedan."),
                 ("Si nüün está abierto", "Espero a que lo cierres. Puede estar copiando y yo no lo corto."),
                 ("Internet", "Instalar no usa internet y no se instala nada más."),
-                credits,
+                credits, terms,
             ],
         Doing = "Ingreso, Flujos y Biblioteca van llegando al tablero.",
         Later = "Lo cambias cuando quieras en Ajustes, Apariencia.",
