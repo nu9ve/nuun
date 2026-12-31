@@ -35,6 +35,23 @@ import Testing
         }
     }
 
+    @Test func switchingLanguageKeepsTheBoardAndTranslatesTheWait() throws {
+        let es = NuunInstaller.spec(Self.art, first: .original, language: .es, before: NuunInstaller.open)
+        let picker = try #require(es.languagePicker)
+        let area = CGRect(x: picker.at.x - 48, y: picker.at.y - 15, width: 96, height: 30)
+        #expect(area.minX > 466 && area.maxX < 612 && area.maxY < BoardScene.page.minY)
+        #expect(!BoardScene.pads.contains(where: { $0.intersects(area) }))
+        let en = picker.translate(.en)
+        #expect(en.styles.map(\.id) == es.styles.map(\.id))
+        #expect(en.first == NuunInstaller.poster)
+        #expect(en.before?()?.title == "nüün is open")
+        #expect(en.styles.last?.open == "Open nüün")
+        #expect(en.styles.last?.label == "Poster")
+        let back = picker.translate(.es)
+        #expect(back.before?()?.title == "nüün está abierto")
+        #expect(back.styles.last?.open == "Abrir nüün")
+    }
+
     @Test func theBoardHasRoomForItsWords() {
         for language in StageLanguage.allCases { #expect(BoardScene.Words(language).fits, "\(language)") }
         #expect(NuunInstaller.spec(Self.art, language: .en).language == .en)

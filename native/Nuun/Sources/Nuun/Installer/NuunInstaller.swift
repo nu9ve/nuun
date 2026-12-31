@@ -22,7 +22,7 @@ import NuunCore
     static func run(_ install: SelfInstall, assets: URL) {
         // Read without migrating: nothing is saved until it is installed.
         let icon = NuunAppearance.record(UserDefaults.standard.data(forKey: NuunAppearance.key) ?? Data()).icon
-        StageInstaller.run(install, spec(assets, first: icon, before: { install.running() == nil ? nil : open(.of(.main)) }, keep: keep),
+        StageInstaller.run(install, spec(assets, first: icon, before: { install.running() == nil ? nil : open($0) }, keep: keep),
                            silent: ProcessInfo.processInfo.environment["\(variable)_SILENT"] != nil)
     }
 
@@ -41,12 +41,25 @@ import NuunCore
                             "It may be copying, so I won’t quit it. Choose Quit in its menu bar icon, and I’ll go on from here."))
     }
 
-    static func spec(_ assets: URL, first: AppIconStyle = .default, language say: StageLanguage = .of(.main), before: (@MainActor () -> StageWait?)? = nil,
+    static func spec(_ assets: URL, first: AppIconStyle = .default, language say: StageLanguage = .of(.main), before: (@MainActor (StageLanguage) -> StageWait?)? = nil,
                      keep: (@MainActor (StageStyle) -> Void)? = nil) -> StageSpec {
+        let selection = BoardScene.Selection(say)
+        func page(_ language: StageLanguage) -> StageSpec {
+            selection.language = language
+            return board(assets, first: first, selection: selection, before: { before?(language) }, keep: keep)
+        }
+        var spec = page(say)
+        spec.languagePicker = (BoardScene.languages, page)
+        return spec
+    }
+
+    private static func board(_ assets: URL, first: AppIconStyle, selection: BoardScene.Selection,
+                              before: @escaping @MainActor () -> StageWait?, keep: (@MainActor (StageStyle) -> Void)?) -> StageSpec {
+        let say = selection.language
         func style(_ id: String, _ label: String, bpm: Double, _ look: StageLook) -> StageStyle {
             let folder = assets.appendingPathComponent(id, isDirectory: true), printed = id == poster
             return StageStyle(id: id, label: label, look: look, track: StageTrack(folder: folder, bpm: bpm), open: say("Abrir nüün", "Open nüün"), picture: picture(id, in: folder), pads: BoardScene.pads) {
-                BoardScene.painter(folder, printed: printed, say)
+                BoardScene.painter(folder, printed: printed, selection: selection)
             }
         }
         return StageSpec(

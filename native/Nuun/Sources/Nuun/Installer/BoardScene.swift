@@ -10,6 +10,14 @@ import SwiftUI
     static let page = CGRect(x: 106, y: 296, width: 548, height: 282)
     /// On the plate over the board, as in Windows.
     static let buttons = CGPoint(x: 652, y: 83)
+    /// Between the destination and the percentage on the same strip.
+    static let languages = CGPoint(x: 540, y: 258.5)
+
+    /// Stage retains a painter per style. Each reads this selection when it next paints.
+    @MainActor final class Selection {
+        var language: StageLanguage
+        init(_ language: StageLanguage) { self.language = language }
+    }
     /// The name and the platform, with the gaps between their letters: what a hand can press.
     private static let name = CGRect(x: 72, y: 128, width: 357, height: 100), nine = CGRect(x: 604, y: 128, width: 84, height: 100)
     static let pads = [name, nine]
@@ -34,7 +42,8 @@ import SwiftUI
                 && (rows + states + [from, to]).joined().allSatisfy { BoardScene.letters.contains($0) }
         }
     }
-    private let states: [String]
+    private var states: [String]
+    private var origin: [Flap] = [], destination: [Flap] = []
 
     enum Size: CaseIterable {
         case big, line, row
@@ -107,7 +116,7 @@ import SwiftUI
         }
     }
 
-    private struct Row { let state: [Flap], lamp: Double; var stage = 0 }
+    private struct Row { let label: [Flap], state: [Flap], lamp: Double; var stage = 0 }
 
     private let deck: Deck, beam: CGImage?, board, seams: CGImage, printed: Bool
     /// The board's frame around the fifth letter of «TU PC», used again for the sixth of «TU MAC».
@@ -117,12 +126,19 @@ import SwiftUI
     private var under: Flap?, word = 0, away = 0.0, quiet = 0.0, idle = 0.0, step = StageStep.welcome, since = 9.0, shown = 0
 
     /// `printed`: the poster, in flat inks; without it, the steel board.
-    static func painter(_ folder: URL, printed: Bool, _ language: StageLanguage = .es) -> StagePainter? {
+    static func painter(_ folder: URL, printed: Bool, selection: Selection) -> StagePainter? {
         guard let deck = Deck(folder), let board = StageArt.layer(folder, "tablero"), let seams = Deck.read(folder.appendingPathComponent("junta.png")) else { return nil }
         let beam = printed ? nil : StageArt.layer(folder, "viga")
         guard printed || beam != nil else { return nil }
-        let scene = BoardScene(deck, beam: beam, board: board, seams: seams, printed: printed, Words(language))
-        return { AnyView(scene.view($0)) }
+        var shownLanguage = selection.language
+        let scene = BoardScene(deck, beam: beam, board: board, seams: seams, printed: printed, Words(shownLanguage))
+        return { frame in
+            if shownLanguage != selection.language {
+                shownLanguage = selection.language
+                scene.translate(Words(shownLanguage))
+            }
+            return AnyView(scene.view(frame))
+        }
     }
 
     private init(_ deck: Deck, beam: CGImage?, board: CGImage, seams: CGImage, printed: Bool, _ words: Words) {
@@ -133,14 +149,14 @@ import SwiftUI
         platform = Flap(Self.nine, .big, "9", true)
         name = strip("nüün", 4, 72, 128, .big)
         flaps.append(platform)
-        _ = strip(words.from, 12, 74, 246, .line)
-        _ = strip(words.to, 6, 350, 246, .line)
+        origin = strip(words.from, 12, 74, 246, .line)
+        destination = strip(words.to, 6, 350, 246, .line)
         percent = strip("  0%", 4, 612.8, 246, .line, accent: true)
         rows = words.rows.enumerated().map { i, name in
             let y = 608 + Double(i) * 39
             _ = strip("\(i + 1)", 1, 74, y, .row, accent: true)
-            _ = strip(name, 10, 110, y, .row)
-            return Row(state: strip(words.states[0], 9, 494.2, y, .row), lamp: y + 15)
+            let label = strip(name, 10, 110, y, .row)
+            return Row(label: label, state: strip(words.states[0], 9, 494.2, y, .row), lamp: y + 15)
         }
         // It opens empty and the letters arrive with the music.
         for flap in flaps { (flap.left, flap.wait) = (.random(in: 3...6), (flap.place.minX - 40) / 680 * 1.1 + .random(in: 0...0.4)) }
@@ -162,6 +178,17 @@ import SwiftUI
         for (i, flap) in strip.enumerated() {
             let letter = i < text.count ? text[i] : " "
             if flap.goal != letter { flap.spin(letter, after: Double(i) * 0.035, figures ? 0 : .random(in: 2...5)) }
+        }
+    }
+
+    /// Retarget only the words, leaving the hand, sun and percentage alone.
+    private func translate(_ words: Words) {
+        write(origin, words.from)
+        write(destination, words.to)
+        states = words.states
+        for (index, row) in rows.enumerated() {
+            write(row.label, words.rows[index])
+            write(row.state, states[row.stage])
         }
     }
 

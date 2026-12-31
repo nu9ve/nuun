@@ -87,6 +87,7 @@
 "Empieza sin copiar" = "Starts without copying";
 "En silencio" = "Silent";
 "Es la copia obligatoria: sin su disco, el flujo no empieza." = "This copy is required: without its disk, the flow does not start.";
+"Escribir valor…" = "Enter value…";
 "Espera el disco" = "Waits for the disk";
 "Espera su disco, pero empieza sin copiar nada: cambia una de las dos" = "It waits for its disk but starts by copying nothing: change one of the two";
 "Esperar a que esté" = "Wait until it is here";
