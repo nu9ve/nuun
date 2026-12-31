@@ -2,6 +2,7 @@ import Foundation
 import Nu9veStage
 import Nu9veTheme
 import NuunCore
+import SwiftUI
 
 /// nüün installs itself: opened from its disk image it shows the platform board instead of the menu bar item. The copy,
 /// the window and the music are the core's (`Nu9veStage`); here go the words, the drawing and what has to end first.
@@ -62,7 +63,7 @@ import NuunCore
                 BoardScene.painter(folder, printed: printed, selection: selection)
             }
         }
-        return StageSpec(
+        var spec = StageSpec(
             language: say,
             styles: [
                 style(modern, say("Moderno", "Modern"), bpm: 112, StageLook(ink: 0xF3EFE6, paper: 0x18191B, accent: 0xFFB23E, line: 0x6D7276, selected: 0x3B2D14,
@@ -86,6 +87,10 @@ import NuunCore
             ],
             doing: say("Ingreso, Flujos y Biblioteca van llegando al tablero.", "Ingest, Flows and Library are arriving on the board."),
             before: before, keep: keep)
+        spec.departure = { scene, style, seconds, duration in
+            AnyView(BoardExit(scene: scene, printed: style.id == poster, cue: BoardCue(seconds: seconds, duration: duration)))
+        }
+        return spec
     }
 
     /// Only the icon changes.

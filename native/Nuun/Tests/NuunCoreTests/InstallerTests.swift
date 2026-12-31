@@ -44,12 +44,55 @@ import Testing
         let en = picker.translate(.en)
         #expect(en.styles.map(\.id) == es.styles.map(\.id))
         #expect(en.first == NuunInstaller.poster)
+        #expect(en.departure != nil)
         #expect(en.before?()?.title == "nüün is open")
         #expect(en.styles.last?.open == "Open nüün")
         #expect(en.styles.last?.label == "Poster")
         let back = picker.translate(.es)
         #expect(back.before?()?.title == "nüün está abierto")
         #expect(back.styles.last?.open == "Abrir nüün")
+    }
+
+    @Test func clicksLeadIntoTheChord() {
+        let first = BoardCue(seconds: 0.25, duration: 3.07)
+        #expect(first.flip(BoardScene.pads[0]) == 1)
+        #expect(first.flip(BoardScene.pads[1]) == 0)
+        let middle = BoardCue(seconds: 1.15, duration: 3.07)
+        #expect(middle.dim(0) == 1 && middle.dim(2) == 0)
+        #expect(middle.run > first.run && !middle.struck)
+        let hit = BoardCue(seconds: 1.50, duration: 3.07)
+        #expect(hit.run == 45 && hit.struck && hit.tail == 0)
+        #expect(hit.dim(2) == 1 && hit.flip(BoardScene.pads[1]) == 1)
+    }
+
+    /// Pose the real board on the done page with its cue, then close the entire page, controls included.
+    @Test func bothExitsRevealWhatIsUnderTheWindow() throws {
+        let to = ProcessInfo.processInfo.environment["NUUN_INSTALLER_EXIT_PICTURES"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        for (icon, duration) in [(AppIconStyle.bender, 3.065), (.original, 3.072)] {
+            var spec = NuunInstaller.spec(Self.art, first: icon, language: .es)
+            let departure = try #require(spec.departure)
+            let index = try #require(spec.styles.firstIndex { $0.id == spec.first })
+            let style = spec.styles[index]
+            let paint = try #require(style.scene())
+            let times = to == nil ? [0, 2.4, duration] : [0, 0.49, 1.15, 1.48, 1.70, 1.95, 2.20, 2.40, 2.62, 2.85, duration]
+            for (number, seconds) in times.enumerated() {
+                let cue = BoardCue(seconds: seconds, duration: duration)
+                spec.styles[index].scene = { { frame in AnyView(paint(frame).environment(\.boardCue, cue)) } }
+                let page = try #require(StageInstaller.picture(demo, spec, .done))
+                let scene = AnyView(Image(decorative: page, scale: 2))
+                let renderer = ImageRenderer(content: departure(scene, style, seconds, duration))
+                let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+                #expect(image.pixelsWide == 760 && image.pixelsHigh == 770)
+                let top = try #require(image.colorAt(x: 644, y: 174)).alphaComponent
+                let bottom = try #require(image.colorAt(x: 110, y: 685)).alphaComponent
+                if seconds == 0 { #expect(top > 0.99 && bottom > 0.99) }
+                if seconds == 2.40 { #expect(top == 0 && bottom > 0.99) }
+                if seconds == duration { #expect(top == 0 && bottom == 0) }
+                guard let to else { continue }
+                let name = String(format: "%@-%02d.png", style.id, number)
+                try #require(image.representation(using: .png, properties: [:])).write(to: to.appendingPathComponent(name))
+            }
+        }
     }
 
     @Test func theBoardHasRoomForItsWords() {

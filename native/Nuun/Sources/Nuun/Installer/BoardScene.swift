@@ -87,10 +87,12 @@ import SwiftUI
         private func card(_ letter: Character, _ flap: Flap) -> Card? { cards[flap.size]?[flap.accent].flatMap { $0[letter] ?? $0[" "] } }
 
         /// A letter that is still, or one that falls: behind, the next one's top and the last one's bottom; in front, the leaf.
-        func draw(_ flap: Flap, in context: GraphicsContext, shade dark: Double) {
+        func draw(_ flap: Flap, in context: GraphicsContext, shade dark: Double, closing: Double = 0) {
             guard let now = card(flap.now, flap) else { return }
             let place = flap.place
-            guard let letter = flap.next, let next = card(letter, flap) else { return context.draw(now.whole, in: place) }
+            // Leaving turns the same leaves to their blank side, without changing the board if opening fails.
+            let target: Character? = closing > 0 ? " " : flap.next
+            guard let letter = target, let next = card(letter, flap) else { return context.draw(now.whole, in: place) }
             func half(_ image: Image, top: Bool, open: Double, shade: Double) {
                 let high = place.height / 2 * open
                 guard high > 0.05 else { return }
@@ -98,7 +100,7 @@ import SwiftUI
                 context.draw(image, in: part)
                 if shade > 0.01 { context.fill(Path(part), with: .color(.black.opacity(shade))) }
             }
-            let p = min(1, max(0, flap.turn))
+            let p = closing > 0 ? closing : min(1, max(0, flap.turn))
             half(next.top, top: true, open: 1, shade: 0.35 * (1 - p) * dark)
             half(now.bottom, top: false, open: 1, shade: p > 0.5 ? 0.6 * (p - 0.5) * dark : 0)
             if p < 0.5 { half(now.top, top: true, open: cos(p * .pi), shade: p * dark) }
@@ -298,16 +300,22 @@ import SwiftUI
             }
             layer(board)
             Canvas { context, _ in
-                if self.printed { self.roll(context, frame, up) }
+                let cue = context.environment.boardCue
+                if self.printed { self.roll(context, frame, up, cue) }
                 else if up > 0 {
                     context.fill(Path(CGRect(x: 80, y: 109, width: 600, height: 13)), with: .radialGradient(
                         Gradient(colors: [Color(rgb: 0xFFB446, 0.55 * up), Color(rgb: 0xFF961E, 0)]), center: CGPoint(x: 380, y: 108), startRadius: 0, endRadius: 300))
                 }
                 self.arrow(context)
                 if let sixth = self.sixth { context.draw(Image(decorative: sixth.board, scale: 2), in: Self.fifth.offsetBy(dx: 19.4, dy: 0)) }
-                for flap in self.flaps { self.deck.draw(flap, in: context, shade: self.printed ? 0.5 : 1) }
+                for flap in self.flaps {
+                    let turn = self.printed ? 0 : cue?.flip(flap.place) ?? 0
+                    self.deck.draw(flap, in: context, shade: self.printed ? 0.5 : 1, closing: turn)
+                }
                 if let sixth = self.sixth { context.draw(Image(decorative: sixth.seams, scale: 2), in: Self.fifth.offsetBy(dx: 19.4, dy: 0)) }
-                for row in self.rows { self.lamp(context, row, frame) }
+                for (i, row) in self.rows.enumerated() {
+                    self.lamp(context, row, frame, dim: self.printed ? 0 : cue?.dim(i) ?? 0)
+                }
             }
             layer(seams)
         }
@@ -334,14 +342,15 @@ import SwiftUI
     }
 
     /// Down the rails, on the poster.
-    private func roll(_ context: GraphicsContext, _ frame: StageFrame, _ up: Double) {
+    private func roll(_ context: GraphicsContext, _ frame: StageFrame, _ rise: Double, _ cue: BoardCue?) {
+        // Once the rails cross the page they belong above the controls.
+        if let cue, cue.struck { return }
+        let up = max(rise, cue?.lift ?? 0)
         let down = switch step { case .done: 0.86 + 0.14 * up; case .installing: 0.86 * frame.progress; case .welcome: 0.0 }
-        sun(context, 372 + down * 130, 36 + down * 120, 30 + 25 * up + 1.2 * frame.beat * frame.drive)
-        for i in 0..<3 {
-            var rail = Path()
-            rail.addLines([CGPoint(x: 306 + i * 30, y: -2), CGPoint(x: 512 + i * 30, y: 204)])
-            context.stroke(rail, with: .color(Color(rgb: 0x141414)), lineWidth: 11)
-        }
+        let run = cue?.run ?? 0, pulse = cue?.pulse ?? 0
+        let radius = 30 + 25 * up + 1.2 * frame.beat * frame.drive + 6 * pulse
+        sun(context, 372 + down * 130 + run, 36 + down * 120 + run, radius)
+        BoardExit.rails(context, offset: 0, end: 204 + run, width: 11 + 2 * pulse)
     }
 
     /// From this file to this Mac.
@@ -352,10 +361,11 @@ import SwiftUI
         context.stroke(arrow, with: .color(Color(rgb: printed ? 0x141414 : 0xFFB23E)), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
     }
 
-    private func lamp(_ context: GraphicsContext, _ row: Row, _ frame: StageFrame) {
+    private func lamp(_ context: GraphicsContext, _ row: Row, _ frame: StageFrame, dim: Double) {
         func dot(_ radius: Double) -> Path { Path(ellipseIn: CGRect(x: 479.6 - radius, y: row.lamp - radius, width: radius * 2, height: radius * 2)) }
         context.fill(dot(4.6), with: .color(printed ? Color(rgb: 0x141414, 0.2) : Color(rgb: 0x2B2417)))
-        let on = switch row.stage { case 2: 1.0; case 1: frame.moves ? 0.35 + 0.65 * frame.beat : 0.7; default: 0.0 }
+        let light = switch row.stage { case 2: 1.0; case 1: frame.moves ? 0.35 + 0.65 * frame.beat : 0.7; default: 0.0 }
+        let on = light * (1 - dim)
         guard on > 0 else { return }
         if !printed { for i in [3.0, 2, 1] { context.fill(dot(4.6 + i * 1.8), with: .color(Color(rgb: 0xFFA21F, 0.11 * on))) } }
         context.fill(dot(4.6), with: .color(Color(rgb: printed ? 0xE58F1C : 0xFFC05A, on)))
@@ -363,7 +373,7 @@ import SwiftUI
 }
 
 extension Color {
-    fileprivate init(rgb: UInt32, _ opacity: Double = 1) {
+    init(rgb: UInt32, _ opacity: Double = 1) {
         self.init(.sRGB, red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255, opacity: opacity)
     }
 }
