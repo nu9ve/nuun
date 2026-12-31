@@ -14,6 +14,23 @@ public static class StagePace
         _ => Idle,
     };
 
+    /// <summary>
+    /// The least an install lasts on screen, in seconds: the scene rises with the music, in eight beats, and Windows may
+    /// take less than one. Zero when nothing moves.
+    /// </summary>
+    /// <param name="beat">Of the style's music; null: half a second.</param>
+    public static double Least(bool moves, double? beat) => moves ? Math.Max(0, beat ?? 0.5) * 8 : 0;
+
+    /// <summary>The progress that is shown: the real one, never ahead of the <paramref name="least"/> it lasts.</summary>
+    public static double Shown(double real, double elapsed, double least) =>
+        Math.Clamp(least <= 0 ? real : Math.Min(real, elapsed / least), 0, 1);
+
+    /// <summary>How much of a sound has passed, 0…1: one without length is over.</summary>
+    public static double Part(double seconds, double duration) => duration <= 0 ? 1 : Math.Clamp(seconds / duration, 0, 1);
+
+    /// <summary>Where a stereo sound goes and how long it is, in seconds, from the place in its samples, left and right one after another.</summary>
+    public static (double Seconds, double Duration) Clock(int at, int length, int rate) => (Math.Min(at, length) / (2.0 * rate), length / (2.0 * rate));
+
     /// <summary>One value going to another with a time constant, the same at any frame rate.</summary>
     public static double Ease(double from, double to, double seconds, double constant) =>
         constant <= 0 ? to : to + (from - to) * Math.Exp(-Math.Max(0, seconds) / constant);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Microsoft.Graphics.Canvas;
 using Microsoft.UI.Dispatching;
@@ -27,7 +28,7 @@ namespace Nu9ve.Stage;
 /// </summary>
 public sealed partial class StageWindow : Window
 {
-    readonly StageSpec spec;
+    StageSpec spec;
     readonly InstallerArguments arguments;
     readonly PackageIdentity? package;
     InstalledPackage[] replaced = [];
@@ -59,6 +60,17 @@ public sealed partial class StageWindow : Window
     string? failure;
     /// <summary>Opening the app; leaving into it, with its entrance still sounding.</summary>
     bool opening, leaving;
+    /// <summary>Since <see cref="DepartAsync"/> began.</summary>
+    readonly Stopwatch departing = new();
+    /// <summary>The app is in place and its install still rises on screen (<see cref="StagePace.Least"/>).</summary>
+    bool settling;
+    /// <summary>The PC already has this version, or a newer one: nothing to install, only to open it (<see cref="PackageUpgrades.Settled"/>).</summary>
+    StageWelcome action;
+    bool preparing;
+    Button? languageButton;
+    Action? progressWords;
+    /// <summary>The shortcut on the desktop: it is offered, and the person ticked it.</summary>
+    bool offered, desktop;
     /// <summary>On the welcome page, or on the wait in its place; asking what stands in the way; closed.</summary>
     bool home, asking, closed;
 
@@ -66,11 +78,13 @@ public sealed partial class StageWindow : Window
     /// <param name="carried">The package of <paramref name="arguments"/>, when it is still inside the Setup.</param>
     public StageWindow(StageSpec spec, InstallerArguments arguments, string? problem, bool muted = false, SetupPayload? carried = null)
     {
-        (this.spec, this.arguments, this.carried) = (spec, arguments, carried);
+        (this.spec, this.arguments, this.carried) = (spec = spec.Spoken(), arguments, carried);
+        if (spec.Language is { } language) root.Language = language.Culture().Name;
         package = problem is null && arguments.Package is { } path ? carried is null ? PackageIdentity.Read(path) : carried.Identity() : null;
-        this.problem = problem ?? (arguments.Package is { } given ? PackageIdentity.Refusal(package, given, spec.Identity, spec.Voice.AppName) : null);
+        this.problem = problem ?? (arguments.Package is { } given ? PackageIdentity.Refusal(package, given, spec.Identity, spec.Voice.AppName, spec.Speaks) : null);
         this.muted = muted || StageSound.ScreenReader;
         style = spec.Styles.FirstOrDefault(s => s.Id == (arguments.Skin ?? spec.First)) ?? spec.Styles[0];
+        action = new(PackageUpgrade.New, spec.Speaks);
         again = Welcome;
         view = new(spec.Width, spec.Height, sound) { Moves = system.AnimationsEnabled };
         ShapedWindow.Borderless(this);
@@ -80,6 +94,8 @@ public sealed partial class StageWindow : Window
         desk.HorizontalAlignment = HorizontalAlignment.Left;
         desk.VerticalAlignment = VerticalAlignment.Top;
         desk.RenderTransform = fit;
+        // A picture of the desk (DepartAsync) is cut to what it holds: this makes it the whole drawing. Clicks do not see it.
+        desk.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle { Width = spec.Width, Height = spec.Height, Fill = new SolidColorBrush(Microsoft.UI.Colors.Transparent), IsHitTestVisible = false });
         (page.Width, page.Height) = (spec.Page.Width, spec.Page.Height);
         Canvas.SetLeft(page, spec.Page.X);
         Canvas.SetTop(page, spec.Page.Y);
@@ -135,6 +151,9 @@ public sealed partial class StageWindow : Window
 
     public StageSound Sound => sound;
 
+    /// <summary>The installer's own words, in its language.</summary>
+    string L(string es, string en) => spec.Speaks.Say(es, en);
+
     // ---------- Shape, art and life ----------
 
     async Task OpenAsync()
@@ -146,13 +165,14 @@ public sealed partial class StageWindow : Window
             Shape(first: false);
             await LoadAsync();
         };
+        if (spec.Before is not null) action = InitialAction(out _, out _);
         var asked = AskAsync();
         await SceneAsync(style);
         wait = await asked;
         if (closed) return;
         Show();
         Repaint();
-        if (Asks)
+        if (spec.Before is not null && arguments.Package is not null)
         {
             looking = DispatcherQueue.CreateTimer();
             looking.Interval = TimeSpan.FromSeconds(1);
@@ -178,7 +198,8 @@ public sealed partial class StageWindow : Window
     /// </summary>
     async Task ReadyAsync()
     {
-        if (carried is null || problem is not null) return;
+        if (carried is null || problem is not null || preparing || action.Opens) return;
+        preparing = true;
         ready = Task.Run(carried.Prepare);
         if (await ready is not { } broken || closed) return;
         problem = broken;
@@ -235,7 +256,7 @@ public sealed partial class StageWindow : Window
 
     void Names()
     {
-        Title = arguments.Demo ? $"Instalar {style.AppName} (demostración)" : $"Instalar {style.AppName}";
+        Title = action.Verb + $" {style.AppName}" + (arguments.Demo ? L(" (demostración)", " (demonstration)") : "");
         AutomationProperties.SetName(root, Title);
         if (File.Exists(style.Icon)) AppWindow.SetIcon(style.Icon);
     }
@@ -254,7 +275,8 @@ public sealed partial class StageWindow : Window
 
     async void Change(StageStyle next)
     {
-        if (next == style || changing) { again(); return; }
+        if (changing || installing is not null || leaving || opening) return;
+        if (next == style) { again(); return; }
         changing = true;
         Effect("shift");
         sound.Stop();
@@ -282,17 +304,17 @@ public sealed partial class StageWindow : Window
 
     void Leave()
     {
+        if (leaving) return;
         if (installing is not null) installing.Cancel();
         else Close();
     }
 
     /// <summary>
-    /// The way out into the app: the window goes at once and its entrance (<c>open</c>) ends of its own accord. A style
-    /// without that effect, or a Setup in silence, just closes.
+    /// Without an animated departure the window hides at once and the entrance ends of its own accord.
     /// </summary>
     async Task EnterAppAsync()
     {
-        if (leaving) return;
+        if (leaving || closed) return;
         leaving = true;
         sound.Stop();
         if (Effect("open"))
@@ -302,6 +324,58 @@ public sealed partial class StageWindow : Window
             await sound.DrainAsync(TimeSpan.FromSeconds(4));
         }
         if (!closed) Close();
+    }
+
+    /// <summary>
+    /// Starts <c>open</c> and the gesture of <see cref="StageSpec.Departure"/> with it. False when there is none, or nothing
+    /// to hear or to move: then nothing has changed.
+    /// </summary>
+    async Task<bool> DepartAsync()
+    {
+        if (spec.Departure is not { } how || !view.Moves || !system.AnimationsEnabled || Contrast || muted) return false;
+        var picture = new RenderTargetBitmap();
+        global::Windows.Storage.Streams.IBuffer pixels;
+        try
+        {
+            await picture.RenderAsync(desk);
+            pixels = await picture.GetPixelsAsync();
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or ArgumentException) { return false; }
+        if (closed || leaving || muted || Contrast || !system.AnimationsEnabled || picture.PixelWidth == 0 || !Effect("open")) return false;
+        leaving = true;
+        departing.Restart();
+        sound.Stop();
+        view.Depart(how, style, pixels, picture.PixelWidth, picture.PixelHeight);
+        view.Paint();
+        Answers(false);
+        return true;
+    }
+
+    /// <summary>The app is open: the window closes when its entrance ends, and before if the audio device stalled.</summary>
+    async Task GoneAsync()
+    {
+        while (!closed && view.Departing && sound.Entrance is not null && departing.Elapsed < TimeSpan.FromSeconds(4)) await Task.Delay(25);
+        if (closed) return;
+        view.Run(false);
+        AppWindow.Hide();
+        await sound.DrainAsync(TimeSpan.FromSeconds(4) - departing.Elapsed);
+        if (!closed) Close();
+    }
+
+    /// <summary>The app did not open: the window is here again, as it was.</summary>
+    void Return()
+    {
+        leaving = false;
+        view.Stay();
+        Answers(true);
+        if (style.Track is { } track) _ = sound.PlayAsync(track);
+    }
+
+    /// <summary>Whether the window answers. When it does not, it is only a drawing over the app that opens, and lets clicks through.</summary>
+    void Answers(bool on)
+    {
+        desk.Visibility = platter.Visibility = pads.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ShapedWindow.Ghost(this, !on);
     }
 
     // ---------- Controls ----------
@@ -321,7 +395,8 @@ public sealed partial class StageWindow : Window
         page.Background = Contrast ? (Brush)Application.Current.Resources["SystemControlBackgroundAltHighBrush"] : null;
         page.Padding = new Thickness(Contrast ? 8 : 0);
         Buttons();
-        if (installing is null) again();
+        if (progressWords is not null) progressWords();
+        else if (installing is null && !settling) again();
     }
 
     static double Luminance(uint color)
@@ -330,10 +405,25 @@ public sealed partial class StageWindow : Window
         return 0.2126 * Linear(color >> 16) + 0.7152 * Linear(color >> 8) + 0.0722 * Linear(color);
     }
 
+    // Translate the page in place. Never restart the scene, track, installer, timer or an outstanding operation.
+    void SwitchLanguage()
+    {
+        if (changing || opening || leaving || closed || (installing is not null && progressWords is null)) return;
+        var next = spec.Translate(spec.Speaks == StageLanguage.Es ? StageLanguage.En : StageLanguage.Es);
+        if (ReferenceEquals(next, spec)) return;
+        spec = next;
+        style = spec.Styles.First(s => s.Id == style.Id);
+        action = action with { Language = spec.Speaks };
+        root.Language = spec.Speaks.Culture().Name;
+        Names();
+        Repaint();
+        languageButton?.Focus(FocusState.Programmatic);
+    }
+
     void Buttons()
     {
         buttons.Children.Clear();
-        var mute = muted ? "Activar el sonido" : "Silenciar";
+        var mute = muted ? L("Activar el sonido", "Turn the sound on") : L("Silenciar", "Mute");
         buttons.Children.Add(Small(muted ? "\uE74F" : "\uE767", mute, () =>
         {
             muted = !muted;
@@ -342,8 +432,17 @@ public sealed partial class StageWindow : Window
             Buttons();
             ((Control)buttons.Children[0]).Focus(FocusState.Programmatic);
         }));
-        buttons.Children.Add(Small("\uE921", "Minimizar", () => ShapedWindow.Minimize(this)));
-        buttons.Children.Add(Small("\uE8BB", "Cerrar", Leave, close: true));
+        buttons.Children.Add(Small("\uE921", L("Minimizar", "Minimize"), () => ShapedWindow.Minimize(this)));
+        buttons.Children.Add(Small("\uE8BB", L("Cerrar", "Close"), Leave, close: true));
+        if (spec.LanguagePicker is { } picker)
+        {
+            if (languageButton is not null) desk.Children.Remove(languageButton);
+            languageButton = Small("", L("Cambiar a inglés", "Switch to Spanish"), SwitchLanguage);
+            languageButton.Content = L("EN", "ES");
+            Canvas.SetLeft(languageButton, picker.At.X);
+            Canvas.SetTop(languageButton, picker.At.Y);
+            desk.Children.Add(languageButton);
+        }
     }
 
     Button Small(string glyph, string name, Action action, bool close = false)
@@ -361,7 +460,7 @@ public sealed partial class StageWindow : Window
         }
         AutomationProperties.SetName(button, name);
         ToolTipService.SetToolTip(button, name);
-        button.Click += (_, _) => action();
+        button.Click += (_, _) => { if (!leaving) action(); };
         return button;
     }
 
@@ -432,7 +531,7 @@ public sealed partial class StageWindow : Window
             }
         }
         Alive(button);
-        button.Click += (_, _) => action();
+        button.Click += (_, _) => { if (!leaving) action(); };
         return button;
     }
 
@@ -523,7 +622,7 @@ public sealed partial class StageWindow : Window
     void Corner(Button button, Rect place)
     {
         var word = (string)button.Content;
-        var glyph = view.Frame.Step == StageStep.Installing ? "\uE71A" : word == "Cerrar" ? "\uE73E" : "\uE768";
+        var glyph = view.Frame.Step == StageStep.Installing ? "\uE71A" : word == L("Cerrar", "Close") ? "\uE73E" : "\uE768";
         AutomationProperties.SetName(button, word);
         button.Content = new StackPanel
         {
@@ -548,6 +647,14 @@ public sealed partial class StageWindow : Window
 
     // ---------- Pages ----------
 
+    StageWelcome InitialAction(out string? installed, out InstalledPackage[] former)
+    {
+        installed = package is null || problem is not null ? null : PackageInstaller.InstalledVersion(spec.Identity, package.Publisher);
+        var upgrade = package?.Upgrade(installed) ?? PackageUpgrade.New;
+        former = package is null || problem is not null || upgrade == PackageUpgrade.Older ? [] : StageSetup.Replaced(package, spec);
+        return new(upgrade, spec.Speaks, former.Length);
+    }
+
     void Welcome()
     {
         again = Welcome;
@@ -555,26 +662,29 @@ public sealed partial class StageWindow : Window
         sound.Energy = 0;
         home = true;
         if (problem is not null) { Refused(); return; }
-        if (wait is not null) { Waiting(wait); return; }
-        var installed = package is null ? null : PackageInstaller.InstalledVersion(spec.Identity, package.Publisher);
-        // Windows takes these for other apps; the person sees one that is replaced.
-        replaced = package is null ? [] : StageSetup.Replaced(package, spec);
-        var upgrade = package?.Upgrade(installed) ?? PackageUpgrade.New;
-        var version = package is null ? "Demostración: no instala nada" : upgrade switch
+        action = InitialAction(out var installed, out replaced);
+        Names();
+        var upgrade = action.Upgrade;
+        offered = StageShortcut.Offers(spec.Shortcut, upgrade, replaced.Length);
+        // What stands in the way of installing does not matter when there is nothing to install.
+        if (wait is not null && !action.Opens) { Waiting(wait); return; }
+        var version = package is null ? L("Demostración: no instala nada", "Demonstration: it installs nothing") : upgrade switch
         {
-            PackageUpgrade.Newer => $"{package.Version}, la nueva; tienes la {installed}",
-            PackageUpgrade.Same => $"{package.Version}, la que ya tienes: Windows no la repite",
-            PackageUpgrade.Older => $"{package.Version}, más vieja que tu {installed}: Windows no la instala",
-            _ when replaced is [var one, ..] => $"{package.Version}, la nueva; quita tu {one.Label} {one.Version}",
-            _ => $"{package.Version}, {package.Size}",
+            PackageUpgrade.Newer => L($"{package.Version}, la nueva; tienes la {installed}", $"{package.Version}, the new one; you have {installed}"),
+            PackageUpgrade.Same when replaced is [var one, ..] => L($"{package.Version}, la que ya tienes; quita tu {one.Label} {one.Version}", $"{package.Version}, the one you have; it removes your {one.Label} {one.Version}"),
+            PackageUpgrade.Same => L($"{package.Version}, la que ya tienes: Windows no la repite", $"{package.Version}, the one you have: Windows does not repeat it"),
+            PackageUpgrade.Older => L($"{package.Version}, más vieja que tu {installed}: Windows no la instala", $"{package.Version}, older than your {installed}: Windows does not install it"),
+            _ when replaced is [var one, ..] => L($"{package.Version}, la nueva; quita tu {one.Label} {one.Version}", $"{package.Version}, the new one; it removes your {one.Label} {one.Version}"),
+            _ => $"{package.Version}, {package.SizeIn(spec.Speaks)}",
         };
-        var title = Heading($"Instalar {style.AppName}");
+        var title = Heading(action.Opens ? L($"Ya tienes {style.AppName}", $"You already have {style.AppName}") : $"{action.Verb} {style.AppName}");
         if (!spec.Centered) title.Margin = new Thickness(0, 0, 120, 0);
         var what = Text(spec.What);
         what.Margin = new Thickness(0, 5, 0, 7);
         var facts = new StackPanel { Spacing = 3 };
-        foreach (var (label, text) in spec.Facts.Prepend(("Versión", version))) facts.Children.Add(Fact(label, text));
-        var question = Text(spec.Question, strong: true);
+        foreach (var (label, text) in (action.Opens ? Array.Empty<(string, string)>() : spec.Facts).Prepend((VersionLabel, version))) facts.Children.Add(Fact(label, text));
+        var ask = spec.Question ?? L("¿Cómo quieres que arranque?", "How should it start?");
+        var question = Text(ask, strong: true);
         question.Margin = new Thickness(0, 9, 0, 5);
         var choices = new Grid { ColumnSpacing = 10 };
         foreach (var (one, i) in spec.Styles.Select((s, i) => (s, i)))
@@ -584,20 +694,56 @@ public sealed partial class StageWindow : Window
             Grid.SetColumn(choice, i);
             choices.Children.Add(choice);
         }
-        AutomationProperties.SetName(choices, spec.Question);
-        var details = Act("Detalles", () => { }, key: "D");
+        AutomationProperties.SetName(choices, ask);
+        var details = Act(L("Detalles", "Details"), () => { }, key: "D");
         details.MinWidth = 0;
         details.Flyout = Details();
         details.HorizontalAlignment = HorizontalAlignment.Left;
         details.Click += (_, _) => Effect("select");
-        Page([title, what, facts, question, choices], details, Act("Ahora no", Leave, key: "C"),
-            Act(arguments.Demo ? "Ver la demostración" : upgrade == PackageUpgrade.Newer ? "Actualizar" : style.Install, () => _ = InstallAsync(), main: true, key: "I"));
+        if (action.Opens)
+        {
+            // Nothing starts from here, so there is no style to choose either.
+            Page([title, what, facts], details, Act(L("Ahora no", "Not now"), Leave, key: "C"),
+                Act(action.Button, () => _ = StartAsync(), main: true, key: L("A", "O")));
+            Say($"{title.Text}. {version}");
+            return;
+        }
+        Page([title, what, facts, question, choices, .. offered ? [Shortcut()] : Array.Empty<UIElement>()], details, Act(L("Ahora no", "Not now"), Leave, key: "C"),
+            Act(arguments.Demo ? L("Ver la demostración", "See the demonstration") : action.Button, () => _ = InstallAsync(), main: true, key: upgrade == PackageUpgrade.Newer ? L("A", "U") : "I"));
         Say($"{Title}. {version}");
+    }
+
+    string VersionLabel => L("Versión", "Version");
+
+    /// <summary>Off until the person ticks it. A demonstration shows it and creates nothing.</summary>
+    CheckBox Shortcut()
+    {
+        var look = style.Look;
+        var words = Text(L("Crear un acceso directo en el escritorio", "Create a desktop shortcut"));
+        words.ClearValue(TextBlock.ForegroundProperty);
+        var box = new CheckBox
+        {
+            Content = words, IsChecked = desktop, AccessKey = L("E", "S"), Margin = new Thickness(0, 6, 0, 0), MinWidth = 0,
+            HorizontalAlignment = spec.Centered ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+        };
+        if (!Contrast)
+        {
+            foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
+            {
+                box.Resources["CheckBoxForegroundUnchecked" + state] = box.Resources["CheckBoxForegroundChecked" + state] = Ink(look.Ink);
+                box.Resources["CheckBoxCheckBackgroundStrokeUnchecked" + state] = Ink(look.Ink, 0.7);
+                box.Resources["CheckBoxCheckBackgroundFillChecked" + state] = box.Resources["CheckBoxCheckBackgroundStrokeChecked" + state] = Ink(look.Accent);
+                box.Resources["CheckBoxCheckGlyphForegroundChecked" + state] = Ink(look.Paper);
+            }
+        }
+        AutomationProperties.SetName(box, words.Text);
+        box.Click += (_, _) => { desktop = box.IsChecked == true; Effect("select"); };
+        return box;
     }
 
     FrameworkElement Fact(string label, string text)
     {
-        if (spec.Centered) return Text(package is null && label == "Versión" ? text : $"{label}: {text}");
+        if (spec.Centered) return Text(package is null && label == VersionLabel ? text : $"{label}: {text}");
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(84) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -612,8 +758,13 @@ public sealed partial class StageWindow : Window
     {
         var column = new StackPanel { Spacing = 10, Width = 380 };
         var rows = spec.Details.ToList();
-        if (package is not null) rows.Insert(0, ("Paquete", $"{package.Name}, {package.Architecture}, {package.Size}, firmado por {package.Publisher}."));
-        if (replaced.Length > 0) rows.Insert(1, ("Qué quita", $"Al terminar, {string.Join(" y ", replaced.Select(p => $"{p.Label} {p.Version}"))}. Tus datos se quedan. Los permisos y el inicio con Windows que le habías dado se eligen otra vez."));
+        if (package is not null) rows.Insert(0, (L("Paquete", "Package"), $"{package.Name}, {package.Architecture}, {package.SizeIn(spec.Speaks)}, {L("firmado por", "signed by")} {package.Publisher}."));
+        if (replaced.Length > 0)
+        {
+            var gone = string.Join(L(" y ", " and "), replaced.Select(p => $"{p.Label} {p.Version}"));
+            rows.Insert(1, (L("Qué quita", "What it removes"), L($"Al terminar, {gone}. Tus datos se quedan. Los permisos y el inicio con Windows que le habías dado se eligen otra vez.",
+                $"At the end, {gone}. Your data stays. The permissions and the start with Windows you had given it are chosen again.")));
+        }
         foreach (var (label, text) in rows)
         {
             var one = new StackPanel { Spacing = 1 };
@@ -626,18 +777,18 @@ public sealed partial class StageWindow : Window
 
     // ---------- What stands in the way ----------
 
-    bool Asks => spec.Before is not null && problem is null && arguments.Package is not null;
+    bool Asks => !action.Opens && spec.Before is not null && problem is null && arguments.Package is not null;
 
     Task<StageWait?> AskAsync() => Asks ? Task.Run(() => spec.Before!(arguments.Package!)) : Task.FromResult<StageWait?>(null);
 
     async Task LookAsync()
     {
-        if (!home || asking || changing) return;
+        if (!home || asking || changing || !Asks || installing is not null || leaving) return;
         asking = true;
         var found = await AskAsync();
         asking = false;
         // Meanwhile it could have started to install: then Windows says.
-        if (home && !closed && !changing) Turn(found);
+        if (home && !closed && !changing && installing is null && !leaving) Turn(found);
     }
 
     void Turn(StageWait? found)
@@ -645,7 +796,7 @@ public sealed partial class StageWindow : Window
         if (found == wait) return;
         if (found?.Title != wait?.Title) failure = null;
         wait = found;
-        Welcome();
+        if (!action.Opens) Welcome();
     }
 
     void Waiting(StageWait one)
@@ -653,7 +804,7 @@ public sealed partial class StageWindow : Window
         List<UIElement> content = [Heading(one.Title), Text(one.Text)];
         if (failure is not null) content.Add(Text(failure, strong: true));
         foreach (var line in content.Skip(1)) ((FrameworkElement)line).Margin = new Thickness(0, 8, 0, 0);
-        var leave = Act("Ahora no", Leave, key: "C");
+        var leave = Act(L("Ahora no", "Not now"), Leave, key: "C");
         if (one.Act is { } act) Page([.. content], null, leave, Act(act.Label, () => _ = SolveAsync(act), main: true));
         else Page([.. content], null, leave);
         Say($"{one.Title}. {failure ?? one.Text}");
@@ -661,11 +812,12 @@ public sealed partial class StageWindow : Window
 
     async Task SolveAsync(StageWaitAct act)
     {
-        if (asking || !home) return;
+        if (asking || !home || installing is not null) return;
         asking = true;
         failure = null;
         Effect("select");
-        Page([Heading(act.Title), Text(act.Text)], null, Act("Ahora no", Leave, key: "C"));
+        again = () => Page([Heading(act.Title), Text(act.Text)], null, Act(L("Ahora no", "Not now"), Leave, key: "C"));
+        again();
         Say($"{act.Title}. {act.Text}");
         failure = await Task.Run(act.Run);
         var found = await AskAsync();
@@ -679,13 +831,17 @@ public sealed partial class StageWindow : Window
 
     void Refused()
     {
-        Page([Heading("No puedo empezar"), Text(problem!)], null, Act("Cerrar", Close, main: true));
-        Say($"No puedo empezar. {problem}");
+        var title = L("No puedo empezar", "I cannot start");
+        Page([Heading(title), Text(problem!)], null, Act(L("Cerrar", "Close"), Close, main: true));
+        Say($"{title}. {problem}");
     }
 
     async Task InstallAsync()
     {
-        if (installing is not null) return;
+        if (installing is not null || settling || action.Opens || leaving || changing || closed) return;
+        // Show a changed action or cleanup before taking it, even if another installer just finished.
+        if (InitialAction(out _, out var former) != action || !former.SequenceEqual(replaced)) { Welcome(); return; }
+        _ = ReadyAsync();
         using var source = installing = new CancellationTokenSource();
         // Something could have opened since the last look.
         if (await AskAsync() is { } found)
@@ -696,54 +852,82 @@ public sealed partial class StageWindow : Window
             return;
         }
         if (closed) return;
+        if (source.IsCancellationRequested)
+        {
+            installing = null;
+            Welcome();
+            return;
+        }
         home = false;
         (view.Frame.Step, view.Progress) = (StageStep.Installing, 0);
         view.Platter.Start();
         sound.Energy = 1;
         Effect("start");
-        var percent = Heading("0 %", 60);
-        var note = Text(arguments.Demo ? "Demostración: no se escribe nada en tu equipo." : "Si cancelas, Windows deshace lo que llevaba.");
-        note.Margin = new Thickness(0, 6, 0, 0);
-        var cancel = Act("Cancelar", source.Cancel, key: "C");
-        // The number is the bar: Narrator reads it as one.
-        var bar = new ProgressBar { Maximum = 100, Height = 6, Margin = new Thickness(0, 8, 0, 10) };
-        if (!Contrast) (bar.Foreground, bar.Background) = (Ink(style.Look.Accent), Ink(style.Look.Ink, 0.16));
-        AutomationProperties.SetName(bar, "Avance");
-        Page([Heading($"Instalando {style.AppName}"), percent, bar, Text(spec.Doing), note], null, cancel);
-        Say($"Instalando {style.AppName}.");
-        var (tick, quarter) = (0, 0);
-        var progress = new Progress<double>(value =>
+        var checking = false;
+        string Note() => settling ? L("Termino.", "Finishing.")
+            : source.IsCancellationRequested ? L("Cancelando. Windows deshace lo que llevaba.", "Cancelling. Windows undoes what it had done.")
+            : checking ? L("Reviso el paquete antes de instalarlo. Puede tardar hasta un minuto.", "I check the package before installing it. It may take up to a minute.")
+            : arguments.Demo ? L("Demostración: no se escribe nada en tu equipo.", "Demonstration: nothing is written on your PC.")
+            : L("Si cancelas, Windows deshace lo que llevaba.", "If you cancel, Windows undoes what it had done.");
+        (TextBlock Percent, ProgressBar Bar, TextBlock Note, Button Cancel) ProgressPage()
         {
-            if (installing != source) return;
-            view.Progress = Math.Clamp(value, 0, 1);
+            var now = (int)Math.Round(view.Progress * 100);
+            var number = Heading($"{now} %", 60);
+            var text = Text(Note());
+            text.Margin = new Thickness(0, 6, 0, 0);
+            var button = Act(L("Cancelar", "Cancel"), source.Cancel, key: "C");
+            button.IsEnabled = !settling && !source.IsCancellationRequested;
+            var meter = new ProgressBar { Maximum = 100, Value = now, Height = 6, Margin = new Thickness(0, 8, 0, 10) };
+            if (!Contrast) (meter.Foreground, meter.Background) = (Ink(style.Look.Accent), Ink(style.Look.Ink, 0.16));
+            AutomationProperties.SetName(meter, L("Avance", "Progress"));
+            var title = $"{L("Instalando", "Installing")} {style.AppName}";
+            Page([Heading(title), number, meter, Text(spec.Doing), text], null, button);
+            Say($"{title}.");
+            return (number, meter, text, button);
+        }
+        var (percent, bar, note, cancel) = ProgressPage();
+        progressWords = () => (percent, bar, note, cancel) = ProgressPage();
+        var (tick, quarter) = (0, 0);
+        // Windows may take less than a second: the scene rises with the music, in eight beats, and never ahead of Windows.
+        var (real, away, least, begun) = (0.0, false, StagePace.Least(view.Moves, style.Track?.Beat), Stopwatch.StartNew());
+        void Rise()
+        {
+            if (away || closed || source.IsCancellationRequested) return;
+            view.Progress = StagePace.Shown(real, begun.Elapsed.TotalSeconds, least);
             var now = (int)Math.Round(view.Progress * 100);
             percent.Text = $"{now} %";
             bar.Value = now;
             if (now / 10 > tick && now < 100) { tick = now / 10; Effect("tick", tick); }
-            if (now / 25 > quarter && now < 100) { quarter = now / 25; Say($"{quarter * 25} por ciento"); }
-        });
-        using var told = source.Token.Register(() => DispatcherQueue.TryEnqueue(() => { cancel.IsEnabled = false; note.Text = "Cancelando. Windows deshace lo que llevaba."; }));
+            if (now / 25 > quarter && now < 100) { quarter = now / 25; Say($"{quarter * 25} {L("por ciento", "percent")}"); }
+        }
+        var rising = DispatcherQueue.CreateTimer();
+        rising.Interval = TimeSpan.FromMilliseconds(30);
+        rising.Tick += (_, _) => Rise();
+        rising.Start();
+        var progress = new Progress<double>(value => { real = Math.Max(real, value); Rise(); });
+        using var told = source.Token.Register(() => DispatcherQueue.TryEnqueue(() => { cancel.IsEnabled = false; note.Text = L("Cancelando. Windows deshace lo que llevaba.", "Cancelling. Windows undoes what it had done."); }));
         InstallResult result;
         if (arguments.Package is null)
         {
             try
             {
                 for (var i = 1; i <= 90; i++) { await Task.Delay(100, source.Token); ((IProgress<double>)progress).Report(i / 90.0); }
-                result = new(InstallerExit.Installed, "Fin de la demostración. No se instaló nada.");
+                result = new(InstallerExit.Installed, "");
             }
-            catch (OperationCanceledException) { result = new(InstallerExit.Cancelled, "Demostración cancelada. No se escribió nada."); }
+            catch (OperationCanceledException) { result = new(InstallerExit.Cancelled, ""); }
         }
         else
         {
             if (!ready.IsCompleted)
             {
-                var doing = note.Text;
-                note.Text = "Reviso el paquete antes de instalarlo. Puede tardar hasta un minuto.";
+                checking = true;
+                note.Text = Note();
                 Say(note.Text);
                 await Task.WhenAny(ready, Task.Delay(Timeout.Infinite, source.Token));
-                if (!source.IsCancellationRequested) note.Text = doing;
+                checking = false;
+                note.Text = Note();
             }
-            if (source.IsCancellationRequested) result = new(InstallerExit.Cancelled, InstallerTexts.Cancelled);
+            if (source.IsCancellationRequested) result = new(InstallerExit.Cancelled, InstallerTexts.CancelledIn(spec.Voice));
             else if (await ready is { } broken) result = new(InstallerExit.Failed, broken);
             else result = await PackageInstaller.InstallAsync(arguments.Package, spec.Voice, progress, source.Token);
         }
@@ -752,12 +936,20 @@ public sealed partial class StageWindow : Window
         if (result.Code == InstallerExit.Installed && arguments.Package is not null)
         {
             // Windows is done: nothing to cancel any more, and closing leaves the app installed.
-            installing = null;
-            if (spec.After is { } after) rest = await Task.Run(() => StageWait.Settle(after, act => DispatcherQueue.TryEnqueue(() => { if (!closed) Working(act); })));
+            (installing, settling, real) = (null, true, 1);
+            (cancel.IsEnabled, note.Text) = (false, L("Termino.", "Finishing."));
+            if (offered && desktop && await PackageInstaller.ShortcutAsync(spec.Identity, package!.Publisher, StageShortcut.FileName(spec.Shortcut!.Name ?? spec.Voice.AppName), spec.Speaks) is { } none)
+                message += $" {none}";
+            if (spec.After is { } after) rest = await Task.Run(() => StageWait.Settle(after, act => DispatcherQueue.TryEnqueue(() => { (away, settling) = (true, false); if (!closed) Working(act); })));
             try { spec.Keep?.Invoke(style); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { message += " No pude guardar el estilo: elígelo en Ajustes."; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { message += L(" No pude guardar el estilo: elígelo en Ajustes.", " I could not keep the style: choose it in Settings."); }
+            while (!away && !closed && begun.Elapsed.TotalSeconds < least) await Task.Delay(30);
         }
-        installing = null;
+        progressWords = null;
+        rising.Stop();
+        // A percentage that Windows sent may still be on its way.
+        away = true;
+        (installing, settling) = (null, false);
         if (!closed) Finish(result with { Message = message }, rest.Left, rest.Why);
     }
 
@@ -765,7 +957,8 @@ public sealed partial class StageWindow : Window
 
     void Working(StageWaitAct act)
     {
-        again = () => Page([Heading(act.Title), Text(act.Text)], null, Act("Cerrar", Close));
+        progressWords = null;
+        again = () => Page([Heading(act.Title), Text(act.Text)], null, Act(L("Cerrar", "Close"), Close));
         again();
         Say($"{act.Title}. {act.Text}");
     }
@@ -773,7 +966,7 @@ public sealed partial class StageWindow : Window
     /// <summary>Does what the last page offered, says why it could not, and offers what is still left.</summary>
     async Task ClearAsync(InstallResult result, StageWaitAct act)
     {
-        if (opening) return;
+        if (opening || leaving || closed) return;
         opening = true;
         Effect("select");
         Working(act);
@@ -790,49 +983,83 @@ public sealed partial class StageWindow : Window
         again = () => Finish(result, left, why);
         home = false;
         var ok = result.Code == InstallerExit.Installed;
-        if (view.Frame.Step == StageStep.Installing) { Effect(ok ? "done" : "back"); if (ok) view.Burst(); }
+        if (view.Frame.Step == StageStep.Installing)
+        {
+            Effect(ok ? "done" : "back");
+            if (ok) view.Burst();
+            view.Platter.Start();
+        }
         (view.Frame.Step, view.Progress) = ok ? (StageStep.Done, 1) : (StageStep.Welcome, 0);
-        view.Platter.Start();
         sound.Energy = ok ? 1 : 0;
-        var title = ok ? $"{style.AppName} {style.Ready}" : result.Code == InstallerExit.Cancelled ? "Cancelado" : "No se pudo instalar";
-        var body = new List<UIElement> { Heading(title), Text(result.Message) };
+        var title = ok ? $"{style.AppName} {style.Ready ?? L("está listo", "is ready")}" : result.Code == InstallerExit.Cancelled ? L("Cancelado", "Cancelled") : L("No se pudo instalar", "It could not be installed");
+        var message = result.DeploymentDetail is { } detail ? InstallerTexts.Explain(result.HResult, detail, spec.Voice)
+            : action.Message(spec.Voice, result.Code, result.Message, arguments.Package is null);
+        var body = new List<UIElement> { Heading(title), Text(message) };
         if (left is not null) body.Add(Text($"{left.Title}. {left.Text}"));
         if (why is not null) body.Add(Text(why, strong: true));
-        if (ok && left is null && spec.Keep is not null) body.Add(Text($"{(arguments.Demo ? "Abriría" : "Abre")} con el estilo {style.Label}. {spec.Later}"));
+        if (ok && left is null && spec.Keep is not null) body.Add(Text(
+            (arguments.Demo ? L($"Abriría con el estilo {style.Label}.", $"It would open in the {style.Label} style.") : L($"Abre con el estilo {style.Label}.", $"It opens in the {style.Label} style."))
+            + " " + (spec.Later ?? L("Lo cambias cuando quieras en Ajustes.", "Change it any time in Settings."))));
         foreach (var line in body.Skip(1)) ((FrameworkElement)line).Margin = new Thickness(0, 8, 0, 0);
-        Say(left is null ? $"{title}. {result.Message}" : $"{title}. {why ?? $"{result.Message} {left.Title}. {left.Text}"}");
+        Say(left is null ? $"{title}. {message}" : $"{title}. {why ?? $"{message} {left.Title}. {left.Text}"}");
         if (!ok && arguments.Package is { } path && InstallerTexts.Untrusted(result.HResult) && InstallerTexts.CertificateBeside(path, spec.Voice) is { } certificate)
         {
-            var trust = Text($"Puedo agregar {Path.GetFileName(certificate)}, el certificado de desarrollo que viene junto al paquete, a las personas de confianza de este equipo. Es el único paso que necesita administrador: Windows te lo pregunta.");
+            var trust = Text(L($"Puedo agregar {Path.GetFileName(certificate)}, el certificado de desarrollo que viene junto al paquete, a las personas de confianza de este equipo. Es el único paso que necesita administrador: Windows te lo pregunta.",
+                $"I can add {Path.GetFileName(certificate)}, the development certificate that comes with the package, to the trusted people of this PC. It is the only step that needs an administrator: Windows asks you."));
             trust.Margin = new Thickness(0, 8, 0, 0);
-            Page([.. body, trust], null, Act("Cerrar", Close), Act("Confiar e instalar", () => _ = TrustAsync(certificate), main: true));
+            Page([.. body, trust], null, Act(L("Cerrar", "Close"), Close), Act(L("Confiar e instalar", "Trust and install"), () => _ = TrustAsync(certificate), main: true));
         }
         else if (ok && arguments.Package is not null)
         {
-            var open = Act(style.Open, () => _ = StartAsync(), main: true);
-            if (left?.Act is { } act) Page([.. body], null, Act("Cerrar", Close), Act(act.Label, () => _ = ClearAsync(result, act)), open);
-            else Page([.. body], null, Act("Cerrar", Close), open);
+            var open = Act(action.Open(style.AppName, style.Open), () => _ = StartAsync(), main: true);
+            if (left?.Act is { } act) Page([.. body], null, Act(L("Cerrar", "Close"), Close), Act(act.Label, () => _ = ClearAsync(result, act)), open);
+            else Page([.. body], null, Act(L("Cerrar", "Close"), Close), open);
         }
         else
-            // A demonstration opens nothing, but it leaves as the real one does.
-            Page([.. body], null, Act("Volver", () => { Effect("select"); Welcome(); }), Act("Cerrar", () => { if (ok) _ = EnterAppAsync(); else Close(); }, main: true));
+        {
+            var last = ok ? Act(action.Open(style.AppName, style.Open), () => _ = StartAsync(), main: true)
+                : Act(L("Cerrar", "Close"), Close, main: true);
+            Page([.. body], null, Act(L("Volver", "Back"), () => { Effect("select"); Welcome(); }), last);
+        }
     }
 
     async Task TrustAsync(string certificate)
     {
         if (await PackageInstaller.TrustAsync(certificate)) await InstallAsync();
-        else Finish(new(InstallerExit.Failed, "No se agregó el certificado: Windows no dio el permiso de administrador. No cambió nada; puedes intentarlo otra vez."));
+        else Finish(new(InstallerExit.Failed, L("No se agregó el certificado: Windows no dio el permiso de administrador. No cambió nada; puedes intentarlo otra vez.",
+            "The certificate was not added: Windows did not give administrator permission. Nothing changed; you can try again.")));
     }
 
     async Task StartAsync()
     {
-        if (opening) return;
+        if (opening || leaving || closed) return;
+        if (home && action.Opens && InitialAction(out _, out _) != action) { Welcome(); return; }
         opening = true;
-        Effect("select");
-        var opened = await PackageInstaller.OpenAsync(spec.Identity);
+        var departs = await DepartAsync();
+        // Closed meanwhile: the person no longer wants it.
+        if (closed) return;
+        if (!departs) Effect("select");
+        // A demonstration previews the same departure without ever invoking the launcher.
+        var opened = arguments.Package is null || await PackageInstaller.OpenAsync(spec.Identity, package?.Publisher);
         opening = false;
         if (closed) return;
-        if (opened) await EnterAppAsync();
-        else Say($"No pude abrir {spec.Voice.AppName} desde aquí. Está en Inicio.");
+        if (opened && departs) await GoneAsync();
+        else if (opened) await EnterAppAsync();
+        else
+        {
+            if (departs) Return();
+            var why = L($"No pude abrir {spec.Voice.AppName} desde aquí. Está en Inicio.", $"I could not open {spec.Voice.AppName} from here. It is in Start.");
+            Unopened(why, again);
+            Say(why);
+        }
+    }
+
+    /// <summary>The app did not open: said on a page of its own, since the button that offered it did nothing the person can see.</summary>
+    /// <param name="back">The page that offered to open it.</param>
+    void Unopened(string why, Action back)
+    {
+        again = () => Unopened(why, back);
+        home = false;
+        Page([Heading(L("No se abrió", "It did not open")), Text(why)], null, Act(L("Volver", "Back"), () => { Effect("select"); back(); }), Act(L("Cerrar", "Close"), Close, main: true));
     }
 }

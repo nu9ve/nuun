@@ -208,6 +208,142 @@ private final class Last: @unchecked Sendable { var value = 0.0 }
         #expect(!pad.mouseDownCanMoveWindow)
     }
 
+    /// Only the parts of the drawing take the mouse: a ring leaves its middle, where the page is, and its corners.
+    @MainActor @Test func aHandTakesOnlyWhatItCanGrab() throws {
+        let ring = StageRecord(x: 100, y: 100, inner: 40, outer: 80) { _ in 0.1 }
+        #expect(ring.has(CGPoint(x: 160, y: 100)) && !ring.has(CGPoint(x: 100, y: 100)) && !ring.has(CGPoint(x: 170, y: 170)))
+        #expect(ring.angle(CGPoint(x: 160, y: 100)) == 0.5 && ring.angle(CGPoint(x: 100, y: 160)) == 0.75)
+        let hand = StageHandView(frame: NSRect(x: 0, y: 0, width: 200, height: 200)), around = NSView(frame: hand.frame)
+        around.addSubview(hand)
+        hand.place([CGRect(x: 0, y: 0, width: 10, height: 10)] + ring.strips(), 1)
+        // The one that holds it has y going up.
+        func hit(_ x: Double, _ y: Double) -> Bool { hand.hitTest(NSPoint(x: x, y: 200 - y)) is StagePadView }
+        #expect(hit(5, 5) && hit(160, 100) && hit(100, 30) && hit(100, 170))
+        #expect(!hit(100, 100) && !hit(190, 190) && !hit(30, 5))
+        #expect(hand.hitTest(NSPoint(x: 100, y: 100)) == nil, "the page and the window get what is not the hand's")
+    }
+
+    /// The whole window, at its size and in a small screen: the record under the page, and the page over it.
+    @MainActor @Test(arguments: [1.0, 0.5]) func theRecordIsUnderThePage(scale: Double) async throws {
+        let bench = try Bench(), install = bench.install(try bench.app("disco", version: "1.0"))
+        let ring = StageRecord(x: 200, y: 200, inner: 120, outer: 180) { _ in 0.1 }
+        let look = StageLook(ink: 0, paper: 0xFFFFFF, accent: 0, line: 0, selected: 0xCCCCCC, go: (0, 0, 0xFFFFFF))
+        let style = StageStyle(id: "a", label: "a", look: look, track: nil, record: ring) { { _ in AnyView(Color.gray) } }
+        let spec = StageSpec(styles: [style], size: CGSize(width: 400, height: 400), page: CGRect(x: 120, y: 120, width: 160, height: 160), what: "Muestra.", details: [], doing: "Copio.")
+        let model = StageModel(install: install, spec: spec, moves: true, silent: true)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400 * scale, height: 400 * scale), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: StageView(model: model, scale: scale))
+        model.window = window
+        func at(_ x: Double, _ y: Double) -> NSPoint { NSPoint(x: x * scale, y: (400 - y) * scale) }
+        func grabs(_ x: Double, _ y: Double) -> Bool { window.contentView?.hitTest(at(x, y)) is StagePadView }
+        window.layoutIfNeeded()
+        try await until { grabs(350, 200) }
+        #expect(grabs(200, 50) && grabs(200, 350) && grabs(50, 200))
+        #expect(!grabs(200, 200) && !grabs(250, 270) && !grabs(5, 5) && !grabs(395, 395), "the page, its button and the corners")
+        // A window nobody sees gets no events: they go to the part that takes them.
+        let part = try #require(window.contentView?.hitTest(at(350, 200)) as? StagePadView)
+        func send(_ kind: NSEvent.EventType, _ x: Double, _ y: Double) throws {
+            let event = try #require(NSEvent.mouseEvent(with: kind, location: at(x, y), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            switch kind { case .leftMouseDown: part.mouseDown(with: event); case .leftMouseDragged: part.mouseDragged(with: event); default: part.mouseUp(with: event) }
+        }
+        // A quarter of a turn by hand, from the right to the bottom.
+        let before = model.frame.turn
+        try send(.leftMouseDown, 350, 200)
+        #expect(model.frame.down)
+        try send(.leftMouseDragged, 306, 306)
+        try send(.leftMouseDragged, 200, 350)
+        model.advance(to: 1); model.advance(to: 1.02)
+        #expect(abs(model.frame.turn - before - 0.25) < 0.01 && model.frame.held)
+        let last = try #require(model.frame.pointer)
+        #expect(hypot(last.x - 200, last.y - 350) < 0.01, "the mouse is where the hand says")
+        try send(.leftMouseUp, 200, 350)
+        #expect(!model.frame.down)
+        // A gesture that starts and ends between two frames is not lost.
+        try send(.leftMouseDown, 350, 200)
+        try send(.leftMouseDragged, 380, 120)
+        try send(.leftMouseUp, 380, 120)
+        model.advance(to: 1.04)
+        let end = try #require(model.frame.pointer)
+        #expect(hypot(end.x - 380, end.y - 120) < 0.01 && !model.frame.held)
+        model.advance(to: 1.06)
+        #expect(model.frame.pointer != end)
+    }
+
+    @MainActor @Test func theHandHoldsUntilItLetsGo() {
+        let frame = StageFrame()
+        (frame.down, frame.pressed) = (true, .zero)
+        frame.advance(to: 1, goal: 0, sound: nil, moves: true)
+        #expect(frame.held && frame.press == .zero)
+        frame.down = false
+        frame.advance(to: 1.1, goal: 0, sound: nil, moves: true)
+        #expect(!frame.held)
+        frame.down = true
+        frame.advance(to: 1.2, goal: 0, sound: nil, moves: false)
+        #expect(!frame.held, "with Reducir movimiento there is no hand")
+    }
+
+    // MARK: - The record. The cases of StagePlatterTests in windows/.
+
+    private static let tick = 1 / 60.0, full = 100 / 180.0
+    private func run(_ record: inout StagePlatter, _ seconds: Double, motor: Double = 0.1) {
+        for _ in 0..<Int((seconds / Self.tick).rounded()) { record.tick(Self.tick, motor: motor, full: Self.full) }
+    }
+
+    @Test func aRecordNobodyTouchesKeepsTheExactSpeedOfItsMusic() {
+        var record = StagePlatter()
+        for _ in 0..<600 { run(&record, Self.tick); #expect(record.rate == 1) }
+        #expect(abs(record.speed - 0.1) < 1e-4 && (0.95...0.99).contains(record.turn))
+        run(&record, 4, motor: 0)
+        let rest = record.turn
+        run(&record, 1, motor: 0)
+        #expect(abs(record.turn - rest) < 1e-4 && record.rate == 1, "the motor off is not the music's business")
+    }
+
+    @Test func aTouchStopsTheRecordAndAnotherStartsIt() {
+        var record = StagePlatter()
+        run(&record, 1)
+        record.grab(0.2)
+        run(&record, 0.1)
+        let touch1 = record.release()
+        #expect(touch1 && record.stopped)
+        run(&record, 3)
+        #expect(record.rate == 0 && abs(record.speed) < 1e-3)
+        record.grab(0.7)
+        let touch2 = record.release()
+        #expect(touch2)
+        run(&record, 3)
+        #expect(record.rate == 1 && abs(record.speed - 0.1) < 1e-3)
+        record.grab(0.5)
+        run(&record, 1)
+        let touch3 = record.release()
+        #expect(abs(record.rate) < 1e-6 && !touch3 && !record.stopped, "holding it only brakes it")
+        record.grab(0.1); record.drag(0.13); record.drag(0.1)
+        let touch4 = record.release()
+        #expect(!touch4, "a scratch that ends where it started is not a touch")
+    }
+
+    @Test(arguments: [1.0, -1]) func draggingTheRecordPlaysAtTheSpeedOfTheHand(way: Double) {
+        var record = StagePlatter(), angle = 0.95
+        record.grab(angle)
+        for _ in 0..<60 {
+            angle += way * Self.full * Self.tick
+            record.drag(angle - angle.rounded(.down))
+            run(&record, Self.tick)
+        }
+        #expect(abs(record.rate - way) < 1e-3)
+        #expect(abs(record.turn - (way * Self.full + 1).truncatingRemainder(dividingBy: 1)) < 1e-3)
+        let touch5 = record.release()
+        #expect(!touch5 && !record.stopped)
+        record.grab(0)
+        for i in 1..<60 { record.drag((Double(i) * 0.4).truncatingRemainder(dividingBy: 1)); run(&record, Self.tick); #expect(abs(record.rate) <= 4) }
+    }
+
+    @Test func aLoopTurnsBothWays() {
+        #expect([0, 99, 100, 149, -1, -50].map { StagePace.around($0, end: 100, loop: 50) } == [0, 99, 50, 99, 49, 0])
+        #expect(StagePace.between(1, 2, 3, 4, 0) == 2 && StagePace.between(1, 2, 3, 4, 0.5) == 2.5)
+    }
+
     @Test func theDrawingFollowsTheInstall() {
         #expect(StagePace.drive(.welcome, 1) == StagePace.idle)
         #expect(abs(StagePace.drive(.installing, 1) - 0.62) < 1e-9)
@@ -238,6 +374,63 @@ private final class Last: @unchecked Sendable { var value = 0.0 }
         english.language = .en
         let install = bench.install(URL(fileURLWithPath: "/nowhere/Muestra.app"), demo: true)
         #expect(StageModel(install: install, spec: english, moves: false, silent: true).say("Volver", "Back") == "Back")
+    }
+
+    @MainActor @Test func aThemeCannotHideTheAction() throws {
+        let bench = try Bench(), install = bench.install(try bench.app("a", version: "1.0"), demo: true)
+        for language in StageLanguage.allCases {
+            var page = spec()
+            page.language = language
+            page.styles[0].install = "Go!"
+            page.styles[0].open = "Go!"
+            page.first = page.styles[0].id
+            let model = StageModel(install: install, spec: page, moves: false, silent: true)
+            #expect(model.installLabel == language("Instalar", "Install"))
+            #expect(model.openLabel == language("Abrir Muestra", "Open Muestra"))
+        }
+    }
+
+    @MainActor @Test func switchingLanguagesPreservesTheSceneAndProgress() throws {
+        let bench = try Bench(), install = bench.install(try bench.app("a", version: "1.0"), demo: true)
+        func words(_ language: StageLanguage) -> StageSpec {
+            var page = spec()
+            page.language = language
+            page.styles[1].label = language("Claro", "Light")
+            page.styles[1].open = language("Abrir", "Open")
+            page.centered = true
+            page.main = CGRect(x: 600, y: 500, width: 130, height: 100)
+            return page
+        }
+        var page = words(.es)
+        page.languagePicker = (CGPoint(x: 660, y: 445), words)
+        let model = StageModel(install: install, spec: page, moves: true, silent: true)
+        model.choose(page.styles[1])
+        model.pose(.installing, progress: 0.5)
+        model.selectLanguage(.en)
+        #expect(model.style.id == "s1" && model.style.label == "Light")
+        #expect(model.page == .installing && model.percent == 50 && model.muted)
+        #expect(model.windowTitle == "Install Muestra (demonstration)")
+        model.pose(.done, progress: 1)
+        model.selectLanguage(.es)
+        #expect(model.page == .done && model.style.open == "Abrir")
+        #expect(model.spec.centered && model.spec.main == page.main)
+        #expect(StageInstaller.picture(install, model.spec, .done) != nil)
+    }
+
+    @MainActor @Test func aRecordCanFollowTheInstallDirectly() throws {
+        let bench = try Bench(), install = bench.install(try bench.app("a", version: "1.0"), demo: true)
+        var page = spec()
+        page.styles[0].record = StageRecord(x: 200, y: 200, inner: 120, outer: 180, followsProgress: true) { $0 * 0.55 }
+        let model = StageModel(install: install, spec: page, moves: true, silent: true)
+        model.advance(to: 0)
+        model.pose(.installing, progress: 0.5)
+        for tick in 1...60 { model.advance(to: Double(tick) / 60) }
+        #expect((0.14...0.20).contains(model.frame.turn))
+        model.grab(at: CGPoint(x: 350, y: 200))
+        let angle = model.frame.turn
+        model.drag(at: CGPoint(x: 200, y: 350))
+        model.advance(to: 1.02)
+        #expect(abs(model.frame.turn - angle - 0.25) < 0.001)
     }
 
     // MARK: - The steps
@@ -316,6 +509,95 @@ private final class Last: @unchecked Sendable { var value = 0.0 }
         #expect(model.page == .welcome)
     }
 
+    /// The copy is ready in an instant and the scene lasts longer: until it ends, cancelling leaves the previous one.
+    @MainActor @Test func cancellingLeavesThePreviousOne() async throws {
+        let bench = try Bench(), files = FileManager.default
+        try bench.install(try bench.app("a", version: "1.0")).run { _ in }
+        var kept = 0, said: [String] = [], slow = spec(keep: { _ in kept += 1 })
+        let nowhere = bench.folder.appendingPathComponent("nada.m4a")
+        for i in slow.styles.indices { slow.styles[i].track = StageTrack(calm: nowhere, full: nowhere, effects: nowhere, intro: 1, loop: 1, beat: 0.4, slot: 1, names: []) }
+        let model = StageModel(install: bench.install(try bench.app("b", version: "2.0")), spec: slow, moves: true, silent: true)
+        model.tell = { said.append($0) }
+        model.cancel()
+        #expect(model.page == .welcome, "nothing to cancel")
+        model.begin()
+        #expect(model.canCancel)
+        // The copy waits beside, whole.
+        try await until { model.percent >= 30 }
+        #expect(try files.contentsOfDirectory(atPath: bench.to.path).count == 2)
+        #expect(SelfInstall.version(of: model.install.target) == "1.0")
+        model.quit()
+        #expect(!model.canCancel && !model.leaving, "closing while it installs is cancelling")
+        try await until { model.page == .cancelled }
+        #expect(SelfInstall.version(of: model.install.target) == "1.0" && kept == 0)
+        #expect(try files.contentsOfDirectory(atPath: bench.to.path) == ["Muestra.app"], "nothing left behind")
+        model.back()
+        model.begin()
+        try await until { model.page == .done }
+        #expect(SelfInstall.version(of: model.install.target) == "2.0" && kept == 1)
+        #expect(try files.contentsOfDirectory(atPath: bench.to.path) == ["Muestra.app"])
+        // What VoiceOver says: the steps, each quarter once, and the end.
+        #expect(said.first == "Instalando Muestra." && said.contains("Cancelado. No se instaló nada."))
+        #expect(Array(said.suffix(4)) == ["25 por ciento", "50 por ciento", "75 por ciento", "Muestra está listo. Ya está en \(bench.to.path). Abre con el estilo Estilo 0. Lo cambias cuando quieras en Ajustes."])
+    }
+
+    /// The button does its one thing, says why it could not, and the page goes on when it could.
+    @MainActor @Test func whatStandsInTheWayHasAButton() async throws {
+        let bench = try Bench(), open = Busy(wait: nil), tries = Busy(wait: nil)
+        let act = StageWaitAct("Cerrar Muestra", title: "Cerrando Muestra", text: "Guarda lo suyo.") {
+            if tries.wait == nil { tries.wait = StageWait(title: "", text: ""); return "No contestó." }
+            open.wait = nil
+            return nil
+        }
+        open.wait = StageWait(title: "Muestra está abierta", text: "Ciérrala.", act: act)
+        let model = StageModel(install: bench.install(try bench.app("a", version: "1.0")), spec: spec(before: { open.wait }), moves: false, silent: true)
+        #expect(model.wait?.act?.label == "Cerrar Muestra" && !model.canInstall)
+        model.solve()
+        #expect(model.solving == act)
+        model.begin()
+        #expect(model.page == .welcome, "not while it works on it")
+        try await until { model.solving == nil }
+        #expect(model.problem == "No contestó." && model.wait != nil)
+        model.solve()
+        try await until { model.solving == nil }
+        #expect(model.problem == nil && model.canInstall)
+        model.solve()
+        #expect(model.solving == nil, "nothing left to solve")
+    }
+
+    /// In the Dock nobody hears it; behind another window only the drawing rests.
+    @MainActor @Test func outOfSightItRests() throws {
+        let bench = try Bench(), model = StageModel(install: bench.install(try bench.app("a", version: "1.0")), spec: spec(), moves: true, silent: true)
+        model.rest(drawing: true, inDock: false)
+        #expect(model.unseenDrawing)
+        model.rest(drawing: true, inDock: true)
+        #expect(!model.sound.on && model.muted, "it does not change what the person chose")
+        model.rest(drawing: false, inDock: false)
+        #expect(!model.unseenDrawing && !model.sound.on, "it was silent before")
+    }
+
+    /// Only an app that keeps the style promises it.
+    @MainActor @Test func theLastPageSaysTheStyleItOpensWith() throws {
+        let bench = try Bench(), install = bench.install(URL(fileURLWithPath: "/nowhere/Muestra.app"), demo: true)
+        func says(_ spec: StageSpec) -> String? { StageModel(install: install, spec: spec, moves: false, silent: true).opensWith }
+        #expect(says(spec()) == nil && says(spec(styles: 1, keep: { _ in })) == nil)
+        var own = spec(keep: { _ in })
+        #expect(says(own) == "Abriría con el estilo Estilo 0. Lo cambias cuando quieras en Ajustes.")
+        (own.language, own.later) = (.en, "Change it in Look.")
+        #expect(says(own) == "It would open in the Estilo 0 style. Change it in Look.")
+    }
+
+    @MainActor @Test(arguments: [true, false]) func contrastIsBlackOnWhiteOrWhiteOnBlack(dark: Bool) throws {
+        let bench = try Bench(), model = StageModel(install: bench.install(try bench.app("a", version: "1.0")), spec: spec(), moves: false, silent: true)
+        #expect(!model.colors.contrast && model.colors.accent == 0xFF4A4A)
+        model.set(contrast: true, dark: dark)
+        let look = model.colors
+        #expect(look.contrast && look.dark == dark && [look.ink, look.paper] == (dark ? [0xFFFFFF, 0] : [0, 0xFFFFFF]))
+        #expect(look.go.text == look.paper && look.go.top == look.ink)
+        model.set(contrast: false, dark: dark)
+        #expect(!model.colors.contrast)
+    }
+
     @MainActor @Test func aDemonstrationNeverAsksNorKeeps() async throws {
         let bench = try Bench()
         let model = StageModel(install: bench.install(try bench.app("a", version: "1.0"), demo: true),
@@ -328,7 +610,7 @@ private final class Last: @unchecked Sendable { var value = 0.0 }
 
     @MainActor @Test func everyPageIsDrawn() throws {
         let bench = try Bench(), install = bench.install(try bench.app("a", version: "1.0"))
-        for still in [StageInstaller.Still.welcome, .drag, .installing(0.4), .done, .failed("No hay espacio.")] {
+        for still in [StageInstaller.Still.welcome, .drag, .installing(0.4), .done, .cancelled, .failed("No hay espacio.")] {
             let picture = try #require(StageInstaller.picture(install, spec(), still))
             #expect(picture.width == 1520 && picture.height == 1540)
         }
@@ -345,7 +627,7 @@ private final class Last: @unchecked Sendable { var value = 0.0 }
             try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
             return url
         }
-        func track(_ url: URL) -> StageTrack { StageTrack(calm: url, full: url, effects: url, intro: 0.1, loop: 0.4, beat: 0.1, slot: 0.2, names: ["a", "b"]) }
+        func track(_ url: URL) -> StageTrack { StageTrack(calm: url, full: url, effects: url, intro: 0.1, loop: 0.4, beat: 0.1, slot: 0.2, names: ["a", "b", "open"]) }
         let good = track(try write("bien.wav", rate: 44_100, seconds: 1)), slow = track(try write("mal.wav", rate: 48_000, seconds: 1))
         let sound = StageSound()
         await sound.load(good); await sound.load(slow)
@@ -355,8 +637,27 @@ private final class Last: @unchecked Sendable { var value = 0.0 }
         #expect(sound.peak(44_100) == 0, "at another rate it stays silent")
         sound.play(good)
         #expect(sound.peak(88_200) > 0.05, "past the jump of the loop too")
+        // Under a hand: stopped it is silent, back it plays, and at its own speed it is the file's again.
+        sound.set(pace: 0); _ = sound.peak(8_820)
+        #expect(sound.peak(4_410) == 0)
+        sound.set(pace: -2); _ = sound.peak(8_820)
+        #expect(sound.peak(88_200) > 0.05, "past the start of the loop too")
+        sound.set(pace: 1); _ = sound.peak(8_820)
+        // What the scene does to its music, sample by sample.
+        sound.set(insert: { left, right in (left, right) = (0, 0) })
+        #expect(sound.peak(4_410) == 0)
+        sound.set(insert: nil)
+        #expect(sound.peak(4_410) > 0.05)
         sound.leave()
         _ = sound.peak(88_200)
         #expect(sound.peak(4_410) < 0.001)
+        sound.effect("open", of: good)
+        #expect(sound.entrance?.seconds == 0)
+        _ = sound.peak(4_410)
+        let cursor = try #require(sound.entrance)
+        #expect(abs(cursor.seconds - 0.1) < 0.0001 && abs(cursor.duration - 0.2) < 0.001)
+        sound.effect("b", of: good)
+        _ = sound.peak(4_411)
+        #expect(sound.entrance == nil && sound.busy, "another sound cannot extend the exit")
     }
 }
