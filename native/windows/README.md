@@ -139,6 +139,10 @@ CI: el job manual `windows-client` de [checks](../../.github/workflows/checks.ym
 
 ## Paquete y Setup
 
+**En código, después de la 0.1.0.13.** El andén arranca en el idioma de Windows. ES/EN cambia las páginas, las paletas y la espera de una copia abierta. «Abrir nüün» da paso a la app con el reloj del efecto de apertura. Moderno gira las letras y recoge las placas. En Cartel el sol sigue los clics y las tres vías cruzan la ventana.
+
+En la próxima sesión, probar el cambio de idioma durante la espera y a mitad de la instalación, con el estilo, el avance y el silencio intactos. Ver ambos finales en demostración y comprobar el foco y la recuperación de errores al abrir desde un paquete real. Revisar con Narrador, contraste alto y animaciones desactivadas.
+
 **Release para probar como quien lo baja:**
 
 ```powershell

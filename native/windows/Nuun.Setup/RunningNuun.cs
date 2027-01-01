@@ -13,13 +13,14 @@ static class RunningNuun
     /// <summary>The app, its engine and the suite's tool it carries (Nuun.csproj): any of them holds the package.</summary>
     static readonly string[] names = ["Nuun", "nuun-engine", "nu9ve"];
 
-    // Always the same one: two equal waits are the same page.
-    static readonly StageWait open = new("nüün está abierto",
-        "Puede estar copiando, así que yo no lo cierro. Elige Salir en su ícono, junto al reloj, y sigo aquí mismo.")
-        { Unattended = "No lo cierro porque puede estar copiando. Elige Salir en su ícono, junto al reloj, y vuelve a intentar." };
-
-    /// <summary>What <see cref="StageSpec.Before"/> asks, every second and once more before installing.</summary>
-    public static StageWait? Wait(string package) => names.Any(IsInstalledOne) ? open : null;
+    public static StageWait? Wait(StageLanguage language) => !names.Any(IsInstalledOne) ? null : new(
+        language.Say("nüün está abierto", "nüün is open"),
+        language.Say("Puede estar copiando, así que yo no lo cierro. Elige Salir en su ícono, junto al reloj, y sigo aquí mismo.",
+            "It may be copying, so I won’t quit it. Choose Quit from its icon by the clock and I’ll go on from here."))
+    {
+        Unattended = language.Say("No lo cierro porque puede estar copiando. Elige Salir en su ícono, junto al reloj, y vuelve a intentar.",
+            "It may be copying. Choose Quit from its icon by the clock and try again."),
+    };
 
     /// <summary>One built from a checkout is not in the way.</summary>
     static bool IsInstalledOne(string name)

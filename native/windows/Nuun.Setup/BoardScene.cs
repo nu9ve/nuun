@@ -13,7 +13,7 @@ namespace Nuun.Setup;
 /// at the end the whole board flips at once and the sun comes out. In <paramref name="poster"/> the sun rolls down the rails as
 /// the install advances. The art is Arte/tablero.html, saved by layers in Assets/&lt;style&gt;; here it only moves.
 /// </summary>
-sealed class BoardScene(string style, bool poster) : StageScene
+sealed partial class BoardScene(string style, bool poster, Func<StageLanguage> selection, Action<BoardScene> showing) : StageScene
 {
     /// <summary>The order of the cards in paletas.png: a row of big ones and, for each color, 17 × 25 and 19 × 30.</summary>
     const string Letters = " ABCDEÉFGHIJKLMNOPQRSTUVWXYZ0123456789%", BigLetters = "nü9* fotciedrvz";
@@ -23,7 +23,12 @@ sealed class BoardScene(string style, bool poster) : StageScene
     const string Name = "nüün";
     /// <summary>What the name turns into under a hand, with the letters of paletas.png: what nüün takes care of.</summary>
     static readonly string[] words = ["foto", "cine", "dron", "voz "];
-    static readonly string[] states = ["EN ANDÉN", "EN CAMINO", "LISTO"];
+    static readonly string[] esRows = ["INGRESO", "FLUJOS", "BIBLIOTECA"], enRows = ["INGEST", "FLOWS", "LIBRARY"];
+    static readonly string[] esStates = ["EN ANDÉN", "EN CAMINO", "LISTO"], enStates = ["WAITING", "EN ROUTE", "READY"];
+    StageLanguage language;
+    string[] States => language == StageLanguage.En ? enStates : esStates;
+    string[] Sections => language == StageLanguage.En ? enRows : esRows;
+    Flap[] origin = [], destination = [];
 
     sealed class Flap(double x, double y, double w, double h, char letter, bool accent)
     {
@@ -78,13 +83,14 @@ sealed class BoardScene(string style, bool poster) : StageScene
     {
         title = Strip(Name, 4, 72, 128, 84, 100, 7, false);
         platform = Strip("9", 1, 604, 128, 84, 100, 0, true)[0];
-        Strip("ESTE ARCHIVO", 12, 74, 246, 17, 25, 2.4, false);
-        Strip("TU PC", 5, 350, 246, 17, 25, 2.4, false);
+        language = selection();
+        origin = Strip(language.Say("ESTE ARCHIVO", "THIS FILE"), 12, 74, 246, 17, 25, 2.4, false);
+        destination = Strip(language.Say("TU PC", "MY PC"), 5, 350, 246, 17, 25, 2.4, false);
         percent = Strip("  0%", 4, 612.8, 246, 17, 25, 2.4, true);
-        rows = [.. new[] { "INGRESO", "FLUJOS", "BIBLIOTECA" }.Select((name, i) =>
+        rows = [.. Sections.Select((name, i) =>
         {
             var y = 608 + i * 39.0;
-            return new Row(Strip($"{i + 1}", 1, 74, y, 19, 30, 2.6, true), Strip(name, 10, 110, y, 19, 30, 2.6, false), Strip(states[0], 9, 494.2, y, 19, 30, 2.6, false), y + 15);
+            return new Row(Strip($"{i + 1}", 1, 74, y, 19, 30, 2.6, true), Strip(name, 10, 110, y, 19, 30, 2.6, false), Strip(States[0], 9, 494.2, y, 19, 30, 2.6, false), y + 15);
         })];
         // It opens empty and the letters arrive with the music.
         foreach (var flap in flaps) (flap.Left, flap.Wait) = (3 + random.Next(4), (flap.X - 40) / 680 * 1.1 + random.NextDouble() * 0.4);
@@ -103,6 +109,18 @@ sealed class BoardScene(string style, bool poster) : StageScene
     /// <summary>What the board has to say now: the percentage and where each section is.</summary>
     void Tell(StageFrame frame)
     {
+        var next = selection();
+        if (language != next)
+        {
+            language = next;
+            Write(origin, language.Say("ESTE ARCHIVO", "THIS FILE"));
+            Write(destination, language.Say("TU PC", "MY PC"));
+            for (var i = 0; i < rows.Length; i++)
+            {
+                Write(rows[i].Name, Sections[i]);
+                Write(rows[i].State, States[rows[i].Stage]);
+            }
+        }
         var part = frame.Step switch { StageStep.Done => 1, StageStep.Installing => Math.Clamp(frame.Progress, 0, 1), _ => 0 };
         var now = (int)Math.Round(part * 100);
         // By fives, so there is time to read it, and straight to the number: one in between would be a false percentage.
@@ -113,7 +131,7 @@ sealed class BoardScene(string style, bool poster) : StageScene
             if (stage == rows[i].Stage) continue;
             rows[i].Stage = stage;
             foreach (var flap in rows[i].State) flap.Accent = stage == 2;
-            Write(rows[i].State, states[stage]);
+            Write(rows[i].State, States[stage]);
         }
     }
 
@@ -268,6 +286,8 @@ sealed class BoardScene(string style, bool poster) : StageScene
     public override void Draw(CanvasDrawingSession session, StageFrame frame)
     {
         if (board is null || seams is null) return;
+        // Stage preloads both styles. Only the one drawing this frame owns the closing cue.
+        showing(this);
         Flip(frame);
         // The sun comes out when the letters have landed.
         var up = step == StageStep.Done ? 1 - Math.Pow(1 - Math.Clamp((since - 1.1) / 1.3, 0, 1), 3) : 0;
@@ -307,13 +327,14 @@ sealed class BoardScene(string style, bool poster) : StageScene
         session.FillCircle((float)x, (float)y, (float)radius, sun);
     }
 
-    void Card(CanvasDrawingSession session, Flap flap)
+    void Card(CanvasDrawingSession session, Flap flap, double closing = 0)
     {
         var deck = decks[(flap.W, flap.Accent)];
         // On whole pixels: a letter that is still is a copy.
         double x = Math.Round(flap.X * scale) / scale, y = Math.Round(flap.Y * scale) / scale, w = deck.Wide / scale, half = deck.High / scale / 2;
         Rect Source(char letter, double top, double high) => new(Math.Max(0, deck.Order.IndexOf(letter)) * (deck.Wide + 2), top, deck.Wide, high);
-        if (flap.Next is not { } next)
+        char? target = closing > 0 ? ' ' : flap.Next;
+        if (target is not { } next)
         {
             session.DrawImage(deck.Image, new Rect(x, y, w, half * 2), Source(flap.Now, 0, deck.High), 1, CanvasImageInterpolation.Linear);
             return;
@@ -326,18 +347,19 @@ sealed class BoardScene(string style, bool poster) : StageScene
             if (shade > 0.01) session.FillRectangle(place, Rgb(0, shade));
         }
         // Behind, the next letter's top and the last one's bottom; in front, the leaf that falls.
-        double p = Math.Clamp(flap.Turn, 0, 1), dark = poster ? 0.5 : 1;
+        double p = closing > 0 ? closing : Math.Clamp(flap.Turn, 0, 1), dark = poster ? 0.5 : 1;
         Half(next, true, 1, 0.35 * (1 - p) * dark);
         Half(flap.Now, false, 1, p > 0.5 ? 0.6 * (p - 0.5) * dark : 0);
         if (p < 0.5) Half(flap.Now, true, Math.Cos(p * Math.PI), p * dark);
         else Half(next, false, -Math.Cos(p * Math.PI), (1 - p) * 0.9 * dark);
     }
 
-    void Lamp(CanvasDrawingSession session, Row row, StageFrame frame)
+    void Lamp(CanvasDrawingSession session, Row row, StageFrame frame, double dim = 0)
     {
         float x = 479.6f, y = (float)row.Lamp;
         session.FillCircle(x, y, 4.6f, poster ? Rgb(0x141414, 0.2) : Rgb(0x2B2417));
         var on = row.Stage switch { 2 => 1, 1 => frame.Delta <= 0 ? 0.7 : 0.35 + 0.65 * frame.Beat, _ => 0 };
+        on *= 1 - dim;
         if (on <= 0) return;
         if (!poster) for (var i = 3; i > 0; i--) session.FillCircle(x, y, 4.6f + i * 1.8f, Rgb(0xFFA21F, 0.11 * on));
         session.FillCircle(x, y, 4.6f, Rgb(poster ? 0xE58F1Cu : 0xFFC05Au, on));
