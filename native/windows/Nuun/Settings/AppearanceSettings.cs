@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Nu9ve.Format;
+using Nu9ve.Sound;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
@@ -25,7 +27,7 @@ static class AppearanceSettings
     public static UIElement Build(SettingsContext context) =>
         Paged("appearance", Glyphs.Appearance, Loc.T("Apariencia"),
             [("skin", Loc.T("Skin")), ("color", Loc.T("Color")), ("icon", Loc.T("Ícono")), ("sounds", Loc.T("Sonidos"))],
-            part => part switch { "color" => ColorPart(), "icon" => IconPart(), "sounds" => SoundsPart(), _ => SkinPart() });
+            part => part switch { "color" => ColorPart(context), "icon" => IconPart(), "sounds" => SoundsPart(), _ => SkinPart() });
 
     static UIElement IconPart()
     {
@@ -53,7 +55,12 @@ static class AppearanceSettings
         return column;
     }
 
-    static UIElement ColorPart()
+    /// <summary>
+    /// Where the three sliders stand: the record keeps #RRGGBB, which forgets the hue of a gray, and this window does not.
+    /// </summary>
+    static ColorDraft draft = ColorDraft.Of(NuunTheme.Defaults.Seed);
+
+    static UIElement ColorPart(SettingsContext context)
     {
         var theme = ThemeService.Current;
         var prefs = theme.Preferences;
@@ -79,6 +86,7 @@ static class AppearanceSettings
         // Color.
         column.Children.Add(Caption(Loc.T("El color base coordina fondo, superficies, controles y barra de título.")));
         var presets = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal };
+        var chips = new List<(NuToggle Chip, string Hex)>();
         foreach (var preset in NuunTheme.Presets)
         {
             var swatch = new Border
@@ -91,29 +99,46 @@ static class AppearanceSettings
             toggle.Margin = new Thickness(0, 0, Space.S8, Space.S8);
             ToolTipService.SetToolTip(toggle, preset.Hex);
             presets.Children.Add(toggle);
+            chips.Add((toggle, preset.Hex));
         }
         column.Children.Add(presets);
-        var (h, s, v) = prefs.Seed.Hsv;
-        var hue = Slider(Loc.T("Matiz (H)"), h, 0);
-        var saturation = Slider(Loc.T("Saturación (S)"), s, 0);
-        var brightness = Slider(Loc.T("Brillo (V)"), Math.Max(0.15, v), 0.15);
-        void Commit()
+        draft = draft.Following(prefs.Seed);
+        var start = ColorDraft.Of(NuunTheme.Defaults.Seed);
+        // What the sliders make, while they move; the windows take it when the person lets go.
+        var sample = new Border { Width = 32, Height = 24, CornerRadius = Space.Control, Background = ThemeService.NewBrush(draft.Color), BorderBrush = theme.Brush("line"), BorderThickness = new Thickness(1) };
+        var refresh = new List<Action>();
+        NuSliderRow Channel(string id, string label, double scale, double minimum, string unit, Func<ColorDraft, double> get, Func<ColorDraft, double, ColorDraft> set)
         {
-            var color = ThemeColor.FromHsv(hue.Value % 1, saturation.Value, brightness.Value);
-            if (color.ToHex() != theme.Preferences.Base) theme.Update(theme.Preferences with { Base = color.ToHex() });
+            var row = new NuSliderRow(new ParamSpec("color." + id, label, minimum * scale, scale, 1, get(start) * scale, Unit: unit), ColorLabel)
+            {
+                Value = get(draft) * scale, Width = RowWidth, HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            refresh.Add(() => row.Value = get(draft) * scale);
+            row.Moved += (_, value) =>
+            {
+                draft = set(draft, value / scale);
+                sample.Background = ThemeService.NewBrush(draft.Color);
+            };
+            row.Editing += (_, open) =>
+            {
+                if (!open && draft.Color.ToHex() is var hex && hex != theme.Preferences.Seed.ToHex()) theme.Update(theme.Preferences with { Base = hex });
+            };
+            return row;
         }
-        foreach (var slider in new[] { hue, saturation, brightness })
+        column.Children.Add(Channel("hue", Loc.T("Matiz (H)"), 360, 0, "°", d => d.Hue, (d, value) => d with { Hue = value }));
+        column.Children.Add(Channel("saturation", Loc.T("Saturación (S)"), 100, 0, "%", d => d.Saturation, (d, value) => d with { Saturation = value }));
+        column.Children.Add(Channel("brightness", Loc.T("Brillo (V)"), 100, ColorDraft.MinimumValue, "%", d => d.Value, (d, value) => d with { Value = value }));
+        context.Window.OnColor(() =>
         {
-            slider.PointerCaptureLost += (_, _) => Commit();
-            slider.KeyUp += (_, _) => Commit();
-        }
-        column.Children.Add(Labeled(Loc.T("Matiz (H)"), hue));
-        column.Children.Add(Labeled(Loc.T("Saturación (S)"), saturation));
-        column.Children.Add(Labeled(Loc.T("Brillo (V)"), brightness));
-        var accent = new Border { Width = 32, Height = 24, CornerRadius = Space.Control, Background = theme.Brush("accent") };
+            var seed = theme.Preferences.Seed;
+            draft = draft.Following(seed);
+            sample.Background = ThemeService.NewBrush(draft.Color);
+            foreach (var update in refresh) update();
+            foreach (var (chip, hex) in chips) chip.IsChecked = hex == seed.ToHex();
+        });
         var restore = UI.Button(Loc.F("Restaurar claro · {0}", NuunTheme.Defaults.Base), () =>
             theme.Update((theme.Preferences with { Mode = ThemeMode.Light, Base = NuunTheme.Defaults.Base }).WithSkin(ThemeSkin.Glass)));
-        column.Children.Add(UI.Row(Space.S8, accent, restore));
+        column.Children.Add(UI.Row(Space.S8, sample, restore));
         if (theme.HighContrast)
             column.Children.Add(Caption(Loc.T("Alto contraste de Windows activo: mandan los colores del sistema.")));
         return column;
@@ -153,22 +178,23 @@ static class AppearanceSettings
     /// </summary>
     static UIElement SoundsPart()
     {
-        var on = ThemeService.Current.Preferences.InterfaceSounds;
+        var on = !Sounds.Muted;
+        var saved = Sounds.Settings;
+        UIElement Mix(SoundCategory channel, string name) =>
+            Level(channel.Name, name, SoundSettings.Default.LevelOf(channel), saved.LevelOf(channel), on, (settings, value) => settings.WithMix(channel, value));
         var column = UI.Column(Space.S12, Switch(Loc.T("Sonidos de interfaz"), on, now => { if (now == Sounds.Muted) Sounds.ToggleMuted(); }),
             Caption(Loc.T("Silenciar está a un paso: Ctrl+Alt+S o el menú del ícono en el área de notificación.")));
         if (!Sounds.HasFiles) column.Children.Add(Caption(Loc.T("Esta copia de nüün no trae los archivos de sonido, así que calla aunque estén encendidos aquí.")));
         if (Sounds.SystemSchemeSilent)
             column.Children.Add(Caption(Loc.T("Windows tiene el esquema de sonido «Sin sonidos» (Configuración › Sistema › Sonido › Más opciones), así que nüün calla aunque estén encendidos aquí.")));
         column.Children.Add(UI.Column(Space.S8,
-            Level(Loc.T("Volumen general"), AppPreferences.SoundVolume, on, value => AppPreferences.SoundVolume = value),
-            Level(Loc.T("Interfaz"), AppPreferences.SoundLevel("interface"), on, value => AppPreferences.SetSoundLevel("interface", value)),
-            Level(Loc.T("Resultados"), AppPreferences.SoundLevel("alerts"), on, value => AppPreferences.SetSoundLevel("alerts", value)),
-            Level(Loc.T("Avisos"), AppPreferences.SoundLevel("notifications"), on, value => AppPreferences.SetSoundLevel("notifications", value)),
-            Choice(Loc.T("Al reproducir o grabar"), on, AppPreferences.QuietWhilePlaying ? "quiet" : "keep",
-                [("keep", Loc.T("Seguir sonando")), ("quiet", Loc.T("Callar"))], id => AppPreferences.QuietWhilePlaying = id == "quiet"),
-            Choice(Loc.T("Mientras se graba"), on, AppPreferences.SoundWhileRecording,
+            Level("volume", Loc.T("Volumen general"), SoundSettings.Default.Volume, saved.Volume, on, (settings, value) => settings with { Volume = value }),
+            Mix(SoundCategory.Interface, Loc.T("Interfaz")), Mix(SoundCategory.Alerts, Loc.T("Resultados")), Mix(SoundCategory.Notifications, Loc.T("Avisos")),
+            Choice(Loc.T("Al reproducir o grabar"), on, saved.QuietWhilePlaying ? "quiet" : "keep",
+                [("keep", Loc.T("Seguir sonando")), ("quiet", Loc.T("Callar"))], id => Sounds.Change(settings => settings with { QuietWhilePlaying = id == "quiet" })),
+            Choice(Loc.T("Mientras se graba"), on, saved.WhileRecording.Code(),
                 [("keep_playing", Loc.T("Seguir sonando")), ("quiet_interface", Loc.T("Callar la interfaz")), ("quiet_all", Loc.T("Callar todo"))],
-                id => AppPreferences.SoundWhileRecording = id)));
+                id => Sounds.Change(settings => settings with { WhileRecording = SoundCodes.Policy(id) ?? settings.WhileRecording }))));
         column.Children.Add(Caption(Loc.T("Vale cuando graba cualquier app de la suite. Callar la interfaz deja sonar los resultados y los avisos.")));
         column.Children.Add(Caption(Loc.T("El volumen de los avisos lo pone Windows; en 0 %, nüün los manda sin sonido.")));
         return column;
@@ -189,33 +215,19 @@ static class AppearanceSettings
     }
 
     /// <summary>The widest label of Sonidos, so its controls start at the same place.</summary>
-    const double SoundLabel = 160;
+    const double SoundLabel = 190;
 
-    /// <summary>A 0…100 % level that saves when the person lets go (not on every step of the drag).</summary>
-    static UIElement Level(string name, double value, bool enabled, Action<double> save)
+    const double ColorLabel = 105, RowWidth = 440;
+
+    /// <summary>A 0…100 % level of the sounds, saved when the person lets go (not on every step of the drag).</summary>
+    static NuSliderRow Level(string id, string name, double start, double value, bool enabled, Func<SoundSettings, double, SoundSettings> edit)
     {
-        var slider = new Slider
+        var row = new NuSliderRow(new ParamSpec("sound." + id, name, 0, 100, 1, start * 100, Unit: "%"), SoundLabel + Space.S12)
         {
-            Minimum = 0, Maximum = 1, Value = value, StepFrequency = 0.01, Width = 220, HorizontalAlignment = HorizontalAlignment.Left,
-            IsEnabled = enabled,
+            Value = value * 100, IsEnabled = enabled, Width = RowWidth, HorizontalAlignment = HorizontalAlignment.Left,
         };
-        AutomationProperties.SetName(slider, name);
-        var percent = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = ThemeService.Current.Brush("muted") };
-        void Show() => percent.Text = $"{Math.Round(slider.Value * 100)} %";
-        Show();
-        slider.ValueChanged += (_, _) => Show();
-        slider.PointerCaptureLost += (_, _) => save(slider.Value);
-        slider.KeyUp += (_, _) => save(slider.Value);
-        var row = UI.Row(Space.S8, slider, percent);
-        return Labeled(name, row, SoundLabel);
-    }
-
-    /// <summary>A 0…1 slider (the Mac's ranges; Brillo starts at 0.15 so the color never becomes black).</summary>
-    static Slider Slider(string name, double value, double minimum)
-    {
-        var slider = new Slider { Minimum = minimum, Maximum = 1, Value = value, StepFrequency = 0.005, Width = 280, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(slider, name);
-        return slider;
+        row.Editing += (_, open) => { if (!open) Sounds.Change(settings => edit(settings, row.Value / 100)); };
+        return row;
     }
 
     static UIElement Labeled(string label, FrameworkElement control, double width = 105)

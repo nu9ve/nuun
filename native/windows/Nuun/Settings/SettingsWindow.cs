@@ -124,9 +124,19 @@ public sealed partial class SettingsWindow : Window
     void OnTheme(bool skinChanged) => DispatcherQueue.TryEnqueue(() =>
     {
         ApplyTheme();
-        // A new skin changes every control; the color alone only repaints. Apariencia rebuilds itself either way.
-        if (skinChanged || section == "appearance") Show(section);
+        var (before, now) = (shown, ThemeService.Current.Preferences);
+        shown = now;
+        // The color alone only repaints: what was moving it keeps the keyboard. Anything else of Apariencia draws it again.
+        if (!skinChanged && section == "appearance" && color is not null && before.Base != now.Base && (before with { Base = now.Base }) == now) color();
+        // A new skin changes every control.
+        else if (skinChanged || section == "appearance") Show(section);
     });
+
+    ThemePreferences shown = ThemeService.Current.Preferences;
+    Action? color;
+
+    /// <summary>What the page on screen does when only the base color changes, in place of being drawn again.</summary>
+    internal void OnColor(Action refresh) => color = refresh;
 
     void OnState(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -156,6 +166,7 @@ public sealed partial class SettingsWindow : Window
         // Drawn again (a color, a disk that came): the place on the page stays.
         var again = section == id && content.Content is not null;
         section = id;
+        color = null;
         AppPreferences.SettingsSection = id;
         BuildSidebar();
         ShowBanners();

@@ -21,7 +21,7 @@ public static class NuunTheme
     ];
 
     /// <summary>Cristal in amber, following the system's mode.</summary>
-    public static readonly ThemePreferences Defaults = ThemePreferences.For("#FFBB5C", ThemeSkin.Glass);
+    public static readonly ThemePreferences Defaults = ThemePreferences.For("#FFBB5C", ThemeSkin.Glass) with { InterfaceSounds = true };
 
     public const ThemeSkin Original = ThemeSkin.Glass;
     public const ThemeSkin Contrast = ThemeSkin.Gothic;

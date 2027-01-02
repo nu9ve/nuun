@@ -87,6 +87,8 @@ public class NuunThemeTests
     {
         Assert.Equal("#FFBB5C", NuunTheme.Defaults.Base);
         Assert.Equal(NuunTheme.DefaultRoles().Seed.ToHex(), NuunTheme.Defaults.Seed.ToHex());
+        // nu9ve-sound-v1 §7: on, and the first sound says how to silence them.
+        Assert.True(NuunTheme.Defaults.InterfaceSounds);
         Assert.Equal(ThemeSkinPart.Original, NuunTheme.Part(ThemeSkin.Glass));
         Assert.Equal(ThemeSkinPart.Contrast, NuunTheme.Part(ThemeSkin.Gothic));
         Assert.All(ThemeSkinInfo.Commons, s => Assert.Equal(ThemeSkinPart.Common, NuunTheme.Part(s)));

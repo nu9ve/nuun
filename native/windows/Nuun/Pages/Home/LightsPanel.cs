@@ -1,7 +1,7 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Nu9ve.Format;
 using Nu9ve.Theme;
 using Nu9ve.WinUI;
 using Nu9ve.WinUI.Controls;
@@ -411,15 +411,14 @@ sealed class LightsPanel
 }
 
 /// <summary>
-/// One light or room with what it can do: on and off, brightness, white temperature and colour. A slider sends when it
-/// rests, and what the agent says meanwhile does not move it.
+/// One light or room with what it can do: on and off, brightness, white temperature and colour. A slider sends once, when
+/// the person lets go, and what the agent says meanwhile does not move it.
 /// </summary>
 sealed class LightRow
 {
     readonly Border dot = SuiteKit.Dot(null);
     readonly TextBlock brightnessText = SuiteKit.Caption(""), warmthText = SuiteKit.Caption("");
-    readonly Slider? brightness, warmth;
-    readonly DispatcherQueueTimer? brightnessRests, warmthRests;
+    readonly LightLevel? brightness, warmth;
     readonly ToggleSwitch? power;
     string? color;
     bool showing;
@@ -438,16 +437,16 @@ sealed class LightRow
         {
             if (capabilities.Contains("brightness"))
             {
-                (brightness, brightnessRests) = Slide(1, 100, Loc.F("Brillo de {0}", title), value => _ = store.BrightnessAsync(target, value), DescribeBrightness);
-                controls.Children.Add(Labelled(Loc.T("Brillo"), brightnessText, brightness));
+                brightness = new(now => LightSliders.Brightness(Loc.F("Brillo de {0}", title), now),
+                    value => brightnessText.Text = Loc.F("{0} %", Math.Round(value)), value => _ = store.BrightnessAsync(target, value));
+                controls.Children.Add(Labelled(Loc.T("Brillo"), brightnessText, brightness.Root));
             }
             if (capabilities.Contains("temperature"))
             {
-                (warmth, warmthRests) = Slide(153, 500, Loc.F("Temperatura de {0}", title), value => _ = store.TemperatureAsync(target, (int)Math.Round(value)), DescribeWarmth);
-                ToolTipService.SetToolTip(warmth, Loc.T("Temperatura: fría a cálida"));
-                // The bubble would say mireds; the kelvins are over the slider.
-                warmth.IsThumbToolTipEnabled = false;
-                controls.Children.Add(Labelled(Loc.T("Temperatura"), warmthText, warmth));
+                warmth = new(now => LightSliders.Temperature(Loc.F("Temperatura de {0}", title), now),
+                    value => warmthText.Text = Loc.F("{0} K", LightSliders.Kelvin(value)), value => _ = store.TemperatureAsync(target, (int)Math.Round(value)));
+                ToolTipService.SetToolTip(warmth.Root, Loc.T("Temperatura: fría a cálida"));
+                controls.Children.Add(Labelled(Loc.T("Temperatura"), warmthText, warmth.Root));
             }
             if (capabilities.Contains("color"))
             {
@@ -463,7 +462,8 @@ sealed class LightRow
             AutomationProperties.SetName(power, Loc.F("{0}, encendido", title));
             power.Toggled += (_, _) => { if (!showing) _ = store.ToggleAsync(target, power.IsOn); };
             controls.Children.Add(power);
-            foreach (var control in new Control?[] { brightness, warmth, power }) if (control is not null) control.IsEnabled = writable;
+            power.IsEnabled = writable;
+            foreach (var control in new[] { brightness, warmth }) if (control is not null) control.Root.IsEnabled = writable;
         }
         Root = UI.Columns((dot, GridLength.Auto), (words, new GridLength(1, GridUnitType.Star)), (controls, GridLength.Auto));
         Root.ColumnSpacing = Space.S8;
@@ -477,37 +477,57 @@ sealed class LightRow
         color = preview;
         dot.Background = SuiteKit.Dot(on ? preview ?? "#F5D142" : null).Background;
         if (power is not null) power.IsOn = on;
-        if (brightness is not null && brightnessRests is { IsRunning: false }) brightness.Value = Math.Clamp(level ?? 100, 1, 100);
-        if (warmth is not null && warmthRests is { IsRunning: false } && mirek is { } white) warmth.Value = Math.Clamp(white, 153, 500);
-        DescribeBrightness();
-        DescribeWarmth();
+        brightness?.Show(level);
+        warmth?.Show(mirek);
         showing = false;
     }
 
-    void DescribeBrightness() { if (brightness is not null) brightnessText.Text = Loc.F("{0} %", Math.Round(brightness.Value)); }
-    void DescribeWarmth() { if (warmth is not null) warmthText.Text = Loc.F("{0} K", (int)(1_000_000 / Math.Max(1, Math.Round(warmth.Value)))); }
-
-    (Slider Slider, DispatcherQueueTimer Rests) Slide(double from, double to, string name, Action<double> send, Action describe)
-    {
-        var slider = new Slider { Minimum = from, Maximum = to, Value = to, StepFrequency = 1, Width = 120 };
-        AutomationProperties.SetName(slider, name);
-        var rests = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        rests.Interval = TimeSpan.FromMilliseconds(200);
-        rests.IsRepeating = false;
-        rests.Tick += (_, _) => send(slider.Value);
-        slider.ValueChanged += (_, _) =>
-        {
-            if (showing) return;
-            describe();
-            rests.Stop();
-            rests.Start();
-        };
-        return (slider, rests);
-    }
-
-    static StackPanel Labelled(string label, TextBlock value, Slider slider)
+    static StackPanel Labelled(string label, TextBlock value, UIElement slider)
     {
         value.TextAlignment = TextAlignment.Right;
         return UI.Column(0, UI.Columns((SuiteKit.Caption(label), GridLength.Auto), (value, new GridLength(1, GridUnitType.Star))), slider);
+    }
+}
+
+/// <summary>
+/// A slider of a light (<see cref="LightSliders"/>). Its reset goes back to what the light had, which changes with it, and a
+/// control's spec does not: another one takes its place, except while the person has it.
+/// </summary>
+sealed class LightLevel
+{
+    readonly Func<double?, ParamSpec> spec;
+    readonly Action<double> describe, send;
+    NuSlider slider;
+    bool moving;
+
+    /// <summary>Where the slider is; enabled or not with it.</summary>
+    public ContentControl Root { get; } = new() { IsTabStop = false, Width = 120, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+
+    public LightLevel(Func<double?, ParamSpec> spec, Action<double> describe, Action<double> send)
+    {
+        (this.spec, this.describe, this.send) = (spec, describe, send);
+        slider = Make(spec(null));
+    }
+
+    public void Show(double? reported)
+    {
+        if (moving) return;
+        var next = spec(reported);
+        if (next != slider.Spec && !SuiteKit.HasFocus(slider)) slider = Make(next);
+        slider.Value = next.DefaultValue;
+        describe(slider.Value);
+    }
+
+    NuSlider Make(ParamSpec spec)
+    {
+        var made = new NuSlider(spec) { Value = spec.DefaultValue };
+        made.Moved += (_, value) => describe(value);
+        made.Editing += (_, open) =>
+        {
+            moving = open;
+            if (!open) send(made.Value);
+        };
+        Root.Content = made;
+        return made;
     }
 }
