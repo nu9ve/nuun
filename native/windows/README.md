@@ -2,7 +2,7 @@
 
 Cliente WinUI 3 de nüün, que se está igualando con la app de Mac por fases ([plan de paridad](../../docs/features/windows-parity.md), con el estado por fase en su §0). Con el motor de Rust junto a la app lee los discos de este PC y hace el ingreso completo: planea (`plan_document`), respalda con verificación (`apply`), pausa en un punto recuperable y reanuda (`resume`). Sin el motor, o con `--maqueta`, muestra datos ficticios rotulados como maqueta.
 
-**Estado, 29 dic:** la 0.1.0.11, firmada como `CN=nu9ve.xyz`, está **instalada con su Setup** en el PC; la [0.1.0.13](https://github.com/nu9ve/nuun/releases/tag/v0.1.0.13) está **publicada**: sus programas ya no piden el runtime de Visual C++, que un Windows recién instalado no trae. Lleva el agente 0.26.1 y, al abrir, pone al día uno más viejo. Las notas tienen su transcripción, probada por el usuario. El motor y el cliente compilan sin avisos. Las pruebas pasan: 215 en C#, y las del motor en Rust ([STATUS](../../docs/STATUS.md)). **Por probar:** un Windows recién instalado, una SD y un disco USB reales, y la mayoría de las pantallas con datos de verdad. Reglas: [windows-app-v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) · guía y aprendizajes: [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md) · estado: [STATUS](../../docs/STATUS.md).
+**Estado, 2 ene:** la [0.1.0.14](https://github.com/nu9ve/nuun/releases/tag/v0.1.0.14), firmada como `CN=nu9ve.xyz`, está **publicada**, con el aviso de versiones nuevas. En el PC está la 0.1.0.11, con la 0.1.0.14 preparada para cuando se cierre. Desde la 0.1.0.13 sus programas ya no piden el runtime de Visual C++, que un Windows recién instalado no trae. Lleva el agente 0.26.1 y, al abrir, pone al día uno más viejo. Las notas tienen su transcripción, probada por el usuario. El motor y el cliente compilan sin avisos. Las pruebas pasan: 231 en C#, y las del motor en Rust ([STATUS](../../docs/STATUS.md)). **Por probar:** un Windows recién instalado, una SD y un disco USB reales, y la mayoría de las pantallas con datos de verdad. Reglas: [windows-app-v1](../../vendor/nu9ve-core/contracts/windows-app-v1.md) · guía y aprendizajes: [Windows en la suite](../../vendor/nu9ve-core/docs/platforms/windows.md) · estado: [STATUS](../../docs/STATUS.md).
 
 | Proyecto | Contenido | Depende de |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ CI: el job manual `windows-client` de [checks](../../.github/workflows/checks.ym
 
 ## Paquete y Setup
 
-**En código, después de la 0.1.0.13.** El andén arranca en el idioma de Windows. ES/EN cambia las páginas, las paletas y la espera de una copia abierta. «Abrir nüün» da paso a la app con el reloj del efecto de apertura. Moderno gira las letras y recoge las placas. En Cartel el sol sigue los clics y las tres vías cruzan la ventana.
+**Desde la 0.1.0.14,** el andén arranca en el idioma de Windows. ES/EN cambia las páginas, las paletas y la espera de una copia abierta. «Abrir nüün» da paso a la app con el reloj del efecto de apertura. Moderno gira las letras y recoge las placas. En Cartel el sol sigue los clics y las tres vías cruzan la ventana.
 
 En la próxima sesión, probar el cambio de idioma durante la espera y a mitad de la instalación, con el estilo, el avance y el silencio intactos. Ver ambos finales en demostración y comprobar el foco y la recuperación de errores al abrir desde un paquete real. Revisar con Narrador, contraste alto y animaciones desactivadas.
 
