@@ -51,6 +51,8 @@ public class TrayReviewTests
         Assert.Equal(["fija", "b", "Nota 2", "nota 10"], Order("name"));
         Assert.Equal(["b", "nota 10"], Order("recent", "navi"));
         Assert.Empty(Order("recent", "x"));
+        // SoundBender is called neun now; its notes keep the id they had.
+        Assert.Equal(["neun", "neun"], new[] { "soundbender", "neun" }.Select(Tray.AppName));
         // The engine is not asked for the app: it has no such filter.
         Assert.Equal(new TrayFilter().Parameters().ToJsonString(), new TrayFilter(App: "navi").Parameters().ToJsonString());
     }

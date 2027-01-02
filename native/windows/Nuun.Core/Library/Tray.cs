@@ -241,7 +241,7 @@ public static class Tray
     {
         "nuun" => "nüün",
         "devyat" or "stalker" => "devyat",
-        "soundbender" => "SoundBender",
+        "soundbender" or "neun" => "neun",
         "clipper" => "Clipper",
         "atlas" => "Atlas",
         "kyu" => "Kyū",
