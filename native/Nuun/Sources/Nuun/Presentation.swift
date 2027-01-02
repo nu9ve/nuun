@@ -1,3 +1,4 @@
+import Nu9veUpdates
 import AppKit
 import SwiftUI
 import Nu9veActionProgress
@@ -14,6 +15,7 @@ private struct ProcessingKey: Equatable {
 
 struct WindowRoot: View {
     @Bindable var model: Model
+    let updates: UpdateChecker
 
     private var closureSheetVisible: Bool {
         model.showClosure && !model.flowRunHostsPages && model.presentation != .processing
@@ -52,6 +54,7 @@ struct WindowRoot: View {
                 }
                 SoundNoticeLine(sounds: .nuun) { model.openSettings?("appearance.sounds") }
                 if noticeSurface == .main { WindowNotices(model: model) }
+                if model.presentation == .full, !model.busy { UpdateNotice(updates: updates) }
                 Group {
                     switch model.presentation {
                     case .full: MainView(model: model)

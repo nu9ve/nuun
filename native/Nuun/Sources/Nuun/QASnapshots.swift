@@ -201,13 +201,13 @@ import Nu9veTheme
             guard model.projectIsReady, model.planBlockers.isEmpty else { print("QA simple FAILED assignments"); NSApp.terminate(nil); return }
             await render(MainView(model: model), size: NSSize(width: 1180, height: 860), to: folder.appendingPathComponent("input-full.png"))
             model.presentation = .compact
-            await render(WindowRoot(model: model), size: NSSize(width: 440, height: 700), to: folder.appendingPathComponent("input-compact.png"))
+            await render(WindowRoot(model: model, updates: AppUpdates.checker()), size: NSSize(width: 440, height: 700), to: folder.appendingPathComponent("input-compact.png"))
             model.presentation = .full; model.goToStep(.destinations)
             await render(MainView(model: model), size: NSSize(width: 1180, height: 860), to: folder.appendingPathComponent("flow-full.png"))
             guard await wait("automatic plan", { !model.busy && model.plan != nil }) else { NSApp.terminate(nil); return }
             print("QA simple plan batchEmpty=\(model.project.isEmpty) units=\(model.plan!["units"].array.count) support=\(model.plan!["units"].array.filter { $0["support"].bool }.count) confirmationRemoved=true")
             model.presentation = .compact
-            await render(WindowRoot(model: model), size: NSSize(width: 440, height: 700), to: folder.appendingPathComponent("flow-compact.png"))
+            await render(WindowRoot(model: model, updates: AppUpdates.checker()), size: NSSize(width: 440, height: 700), to: folder.appendingPathComponent("flow-compact.png"))
             // Authorized product capture: actual native app window, fixture plan, collapsed paths.
             delegate.present(.compact)
             if let window = delegate.window {

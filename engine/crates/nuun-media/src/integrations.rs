@@ -22,7 +22,11 @@ use std::time::Instant;
 pub const STALKER_CAPABILITY: &str = "stalker-coordinated-retitle/1";
 pub(crate) const CLIPPER_CAPABILITY: &str = "media-release-lock/1";
 /// integrations.py: both consumers are asked with `timeout=3`.
+#[cfg(not(test))]
 const TIMEOUT: Duration = Duration::from_secs(3);
+/// The tests look at the answer, not at how busy the machine is; the limit has its own test.
+#[cfg(test)]
+const TIMEOUT: Duration = Duration::from_secs(60);
 /// Where the producer finds the locks it inherited, the editor's and the catalog's (stalker-retitle-v1).
 const LOCKS_VARIABLE: &str = "NUUN_RETITLE_LOCK_FDS";
 

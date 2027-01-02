@@ -2673,3 +2673,16 @@
 "%lld sesiones siguen en esta Mac. «%@»: %@" = "%lld sessions are still on this Mac. “%@”: %@";
 "Espacio recuperado" = "Space recovered";
 "Licencias de terceros" = "Third-party licenses";
+"Buscar actualizaciones…" = "Check for Updates…";
+"Buscar actualizaciones" = "Check for updates";
+"Buscando…" = "Checking…";
+"Descargar…" = "Download…";
+"Omitir esta versión" = "Skip this version";
+"Versiones" = "Versions";
+"nüün %@ está lista." = "nüün %@ is ready.";
+"Tienes la última versión, la %@." = "You have the latest version, %@.";
+"No se pudo buscar una versión nueva. Revisa tu conexión e inténtalo otra vez." = "Could not check for a newer version. Check your connection and try again.";
+"Abre la página de descargas. El disco nuevo se instala sobre esta copia." = "Opens the downloads page. The new disk installs over this copy.";
+"Lee la lista pública de versiones en GitHub. No se manda nada tuyo." = "Reads the public list of versions on GitHub. Nothing about you is sent.";
+"Avisar cuando haya una versión nueva" = "Tell me when there is a newer version";
+"nüün pregunta a GitHub una vez al día, sin mandar nada tuyo. Nunca descarga ni instala por su cuenta." = "nüün asks GitHub once a day and sends nothing about you. It never downloads or installs by itself.";

@@ -28,7 +28,7 @@ final class CommandsTests: XCTestCase {
     func testIdsAreStable() {
         // An id never changes nor is reused (§1): this list only grows.
         XCTAssertEqual(NuunCommands.commands.map(\.id), [
-            "app.about", "app.settings", "app.toggle_sounds", "app.hide", "app.quit",
+            "app.about", "app.check_updates", "app.settings", "app.toggle_sounds", "app.hide", "app.quit",
             "file.new_ingest", "file.choose_source", "file.quick_importer", "file.eject_sd", "file.close_window",
             "edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.select_all",
             "view.home", "view.ingest", "view.files", "view.activity", "view.disks", "view.flows",

@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vendor' / 'nu9ve-core' / 'scripts'))
 import nu9ve_sign  # noqa: E402
 
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 # nu9ve-icon-v1 §1: the names a person may look for it by, besides the one shown. The last ones are former names.
 ALIASES = ['nuun', 'MediaBender', 'Media Bender', 'BendMedia', 'Bend Media', 'nun', 'creator utils', 'n creator utils', 'Nu9ve Media']
 # What the installer draws and plays (native/Nuun/Sources/Nuun/Installer): the files of the Windows Setup.

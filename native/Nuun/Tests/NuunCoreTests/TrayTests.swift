@@ -65,7 +65,7 @@ struct TrayTests {
     @Test func quickLinksPutFavoritesFirst() throws {
         let page = TrayPage(try answer())
         #expect(Tray.quickLinks(page.items).map(\.id) == ["nuun/a1"])
-        #expect(Tray.appName("nuun") == "nüün" && Tray.appName("other") == "other")
+        #expect(Tray.appName("nuun") == "nüün" && Tray.appName("soundbender") == "neun" && Tray.appName("other") == "other")
     }
 
     @Test func quickEntrySplitsAPastedListAndLeavesTheRestToTheEngine() {

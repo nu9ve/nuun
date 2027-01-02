@@ -253,7 +253,7 @@ public enum Tray {
         switch app {
         case "nuun": "nüün"
         case "devyat", "stalker": "devyat"
-        case "soundbender": "SoundBender"
+        case "soundbender", "neun": "neun"
         case "clipper": "Clipper"
         case "atlas": "Atlas"
         case "kyu": "Kyū"

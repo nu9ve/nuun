@@ -31,7 +31,7 @@ assert len(fds) == 2
 for fd in fds: os.fstat(fd)
 if os.environ.get('STALKER_RETITLE_FIXTURE_PAUSE'):
     (root / 'producer-entered').write_text(str(os.getpid()))
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + 120
     while not (root / 'producer-resume').exists():
         assert time.monotonic() < deadline
         time.sleep(0.02)

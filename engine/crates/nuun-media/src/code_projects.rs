@@ -1305,6 +1305,11 @@ mod tests {
                 "user.email=t@example.invalid",
                 "-c",
                 "commit.gpgsign=false",
+                // No maintenance behind the fixture's back: it moves the objects another step is cloning.
+                "-c",
+                "maintenance.auto=false",
+                "-c",
+                "gc.auto=0",
             ])
             .args(args)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -1346,6 +1351,8 @@ mod tests {
         );
         let a = user.join("code/apps/web");
         fs::create_dir_all(&a).unwrap();
+        // A push runs the remote's own maintenance, which does not see the options of `run`.
+        run(&remote, &["config", "receive.autogc", "false"]);
         run(&a, &["init", "-q", "-b", "main"]);
         // The engine commits with the identity of the repo, which a test machine may not have.
         run(&a, &["config", "user.name", "t"]);

@@ -53,6 +53,8 @@ let package = Package(
                                                        .product(name: "Nu9veFormat", package: "swift"),
                                                        // Nu9veStage (nu9ve/core): the app as its own installer, from its disk image.
                                                        .product(name: "Nu9veStage", package: "swift"),
+                                                       // Nu9veUpdates (nu9ve/core): a newer nüün, from its public releases.
+                                                       .product(name: "Nu9veUpdates", package: "swift"),
                                                        .product(name: "Nu9veCommands", package: "swift")]),
         .testTarget(name: "NuunCoreTests", dependencies: ["NuunCore", .product(name: "Nu9veTheme", package: "swift"),
                                                           // The app itself, for its rows with the core's controls.
@@ -76,6 +78,7 @@ let package = Package(
                                                           .product(name: "Nu9veAgentLinkTesting", package: "swift"),
                                                           .product(name: "Nu9veAgentOffer", package: "swift"),
                                                           .product(name: "Nu9veStage", package: "swift"),
+                                                          .product(name: "Nu9veUpdates", package: "swift"),
                                                           .product(name: "Nu9veCommands", package: "swift")],
                     exclude: ["Fixtures"])
     ]

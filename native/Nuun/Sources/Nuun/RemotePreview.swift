@@ -13,10 +13,12 @@ struct RemotePreview: Identifiable {
 
 extension Model {
     /// The pictures of this Mac's recordings, with the rest of nüün's state (the sandbox has its own).
-    nonisolated static var capturePreviewsFolder: URL {
-        let home = ProcessInfo.processInfo.environment["NU9VE_MEDIA_HOME"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+    nonisolated static var capturePreviewsFolder: URL { stateFolder.appendingPathComponent("capture-previews", isDirectory: true) }
+
+    /// What nüün keeps on this Mac.
+    nonisolated static var stateFolder: URL {
+        ProcessInfo.processInfo.environment["NU9VE_MEDIA_HOME"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/n-creator-utils", isDirectory: true)
-        return home.appendingPathComponent("capture-previews", isDirectory: true)
     }
 
     /// The Mac that recorded: three frames of each pending session, for the others to see. One pass at a time, apart

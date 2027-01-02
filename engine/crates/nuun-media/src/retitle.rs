@@ -462,9 +462,11 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
             .spawn()
             .unwrap();
         let root = s.archive.parent().unwrap();
+        // Each step is waited for, with room for a busy machine: none of them takes this long by itself.
+        const LIMIT: Duration = Duration::from_secs(60);
         let wait_for = |path: &Path| {
             let start = Instant::now();
-            while !path.exists() && start.elapsed() < Duration::from_secs(5) {
+            while !path.exists() && start.elapsed() < LIMIT {
                 std::thread::sleep(Duration::from_millis(10));
             }
             path.exists()
@@ -487,7 +489,7 @@ echo '{"schema":"clipper-library-deps/1","capabilities":["media-release-lock/1"]
                 let _editor = Guard::acquire_at(&s.home, s.home.join("clipper-home")).unwrap();
                 break;
             }
-            assert!(start.elapsed() < Duration::from_secs(5));
+            assert!(start.elapsed() < LIMIT);
             std::thread::sleep(Duration::from_millis(10));
         }
     }

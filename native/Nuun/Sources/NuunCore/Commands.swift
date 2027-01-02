@@ -35,6 +35,8 @@ public enum NuunCommands {
     public static var commands: [Command] {
         [
             command("app.about", String(localized: "Acerca de nüün"), appGroup, .show),
+            // Reads the public list of releases and says what came of it in Acerca de.
+            command("app.check_updates", String(localized: "Buscar actualizaciones…"), appGroup, .read),
             command("app.settings", String(localized: "Ajustes…"), appGroup, .show, keys: "⌘,"),
             // nu9ve-sound-v1 §7: Silenciar a un paso; a preference the same command reverts.
             command("app.toggle_sounds", String(localized: "Silenciar sonidos"), appGroup, .show, keys: "⌥⌘S"),
@@ -83,7 +85,7 @@ public enum NuunCommands {
     /// The menu bar: each menu by its group, with the separators the menu always had.
     public static var menuLayout: MenuLayout {
         MenuLayout([
-            .init(appGroup, ["app.about", "app.settings", "app.toggle_sounds", .separator, "app.hide", "app.quit"]),
+            .init(appGroup, ["app.about", "app.check_updates", "app.settings", "app.toggle_sounds", .separator, "app.hide", "app.quit"]),
             .init(fileGroup, ["file.new_ingest", "file.choose_source", "file.quick_importer", "file.eject_sd",
                               .separator, "file.close_window"]),
             .init(editGroup, ["edit.undo", "edit.redo", .separator, "edit.cut", "edit.copy", "edit.paste",

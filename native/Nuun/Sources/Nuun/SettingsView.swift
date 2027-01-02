@@ -1,3 +1,4 @@
+import Nu9veUpdates
 import AppKit
 import NuMacShell
 import Nu9veAccount
@@ -7,6 +8,7 @@ import NuunCore
 
 struct SettingsView: View {
     @Bindable var model: Model
+    let updates: UpdateChecker
     @AppStorage("settingsSection") private var section = "profiles"
     @AppStorage(DevelopmentStatus.key) private var showDevelopment = true
     @Environment(\.creatorPalette) private var palette
@@ -24,7 +26,7 @@ struct SettingsView: View {
         ("conversations", "Conversaciones", "bubble.left.and.text.bubble.right"),
         ("ingest", "Ingreso", "sdcard"), ("capture", "Capturas", "record.circle"),
         ("snapshots", "Respaldos del catálogo", "clock.arrow.circlepath"), ("appearance", "Apariencia", "paintpalette"),
-        ("language", "Idioma", "globe"), ("runtime", "Diagnóstico", "stethoscope")]
+        ("language", "Idioma", "globe"), ("updates", "Versiones", "arrow.down.circle"), ("runtime", "Diagnóstico", "stethoscope")]
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
@@ -51,6 +53,7 @@ struct SettingsView: View {
                 case "appearance": AppearanceSettings()
                 case "capture": captures
                 case "language": LanguageSettings()
+                case "updates": UpdatesSettings(updates: updates)
                 case "snapshots": CatalogSnapshotsSettings(model: model)
                 default: runtime
                 }

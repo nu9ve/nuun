@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import NuMacShell
 import NuunCore
+import Nu9veUpdates
 
 // macos-app-v1 §5 · NuMacShell `AboutView` y `AppIdentity` desde la copia fijada de nu9ve/core (F3, 2026-11-26).
 // nüün sólo pone su logo (el icono y el nombre en la letra display del skin) y sus colores.
@@ -13,10 +14,12 @@ extension AppIdentity {
 
 /// About: the suite's view with nüün's palette. The window draws the background, so the view does not.
 struct NuunAboutView: View {
+    let updates: UpdateChecker
     @Environment(\.creatorPalette) private var palette
     var body: some View {
         VStack(spacing: 0) {
             about
+            UpdateLine(updates: updates).padding(.bottom, 12)
             // Only the bundle has it (scripts/build_media_app.py).
             if let notices = Bundle.main.url(forResource: "ThirdParty", withExtension: "txt") {
                 Button("Licencias de terceros") { NSWorkspace.shared.open(notices) }

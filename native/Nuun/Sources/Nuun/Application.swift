@@ -5,6 +5,7 @@ import NuunCore
 import Nu9veTheme
 import Nu9veRegistry
 import Nu9veCommands
+import Nu9veUpdates
 import Nu9veSound
 import Nu9veSoundUI
 import os
@@ -15,6 +16,7 @@ private extension NSToolbarItem.Identifier {
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
     let model = Model()
+    let updates = AppUpdates.checker()
     var status: NSStatusItem!
     var window: NSWindow?
     var settingsWindow: NSWindow?
@@ -93,6 +95,7 @@ private extension NSToolbarItem.Identifier {
         if !CommandLine.arguments.contains("--background") { show() }
         model.mountChanged()
         Task { await model.codeDailyPass() }
+        Task { await updates.checkIfDue() }
         // The quick importer defaults on; an explicit Settings opt-out stays respected. No idle timer.
     }
     /// What the model asks of the windows.
@@ -140,6 +143,8 @@ private extension NSToolbarItem.Identifier {
             model.show(request)
         }
     }
+    /// nu9ve-updates-v1 §3: on coming back to nüün, and still at most once a day.
+    func applicationDidBecomeActive(_ notification: Notification) { Task { await updates.checkIfDue() } }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let window, window.isVisible { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }
         else { present(model.presentation) }
@@ -165,7 +170,7 @@ private extension NSToolbarItem.Identifier {
                                 styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         value.title = "nüün"; value.titleVisibility = .hidden; value.delegate = self; value.isReleasedWhenClosed = false
         value.collectionBehavior.insert(.fullScreenPrimary)
-        let host = NSHostingView(rootView: WindowRoot(model: model))
+        let host = NSHostingView(rootView: WindowRoot(model: model, updates: updates))
         // AppKit owns the three sizes; transient SwiftUI branch measurements must not resize the window.
         host.sizingOptions = []
         value.contentView = host
@@ -259,7 +264,7 @@ private extension NSToolbarItem.Identifier {
             withTransaction(transaction) { model.presentation = mode }
             // The root did not always take the new mode while the frame changed with it (--qa-skins, every skin
             // but the first): a fresh root view makes the hosting view rebuild for it.
-            (window.contentView as? NSHostingView<WindowRoot>)?.rootView = WindowRoot(model: model)
+            (window.contentView as? NSHostingView<WindowRoot>)?.rootView = WindowRoot(model: model, updates: updates)
         } else {
             withAnimation(.easeInOut(duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22)) { model.presentation = mode }
         }
@@ -392,7 +397,7 @@ private extension NSToolbarItem.Identifier {
                 BrandMark().frame(width: 14, height: 14).allowsHitTesting(false)
                 Text(verbatim: title).font(.callout.weight(.semibold)).allowsHitTesting(false); Spacer()
             }) {
-                SettingsView(model: model)
+                SettingsView(model: model, updates: updates)
             }.windowMark { BrandMark() }.modifier(CreatorAppearance()))
             host.sizingOptions = []
             value.contentView = host
@@ -420,7 +425,7 @@ private extension NSToolbarItem.Identifier {
             value.titleVisibility = .hidden; value.tabbingMode = .disallowed
             value.isUserResizable = false
             let host = NSHostingView(rootView: SkinnedWindow(title: title, barRow: { $0.captionHeight == 0 }, resizable: false, bar: { Spacer() }) {
-                NuunAboutView()
+                NuunAboutView(updates: updates)
             }.windowMark { BrandMark() }.modifier(CreatorAppearance()))
             host.sizingOptions = [.preferredContentSize]
             value.contentView = host
@@ -434,11 +439,18 @@ private extension NSToolbarItem.Identifier {
         aboutWindow?.makeKeyAndOrderFront(nil)
     }
 
+    /// The answer shows in Acerca de, whatever it is.
+    @objc func checkUpdates() {
+        showAbout()
+        Task { await updates.check() }
+    }
+
     // MARK: Menus and shortcuts
 
     /// The action of each catalog command (`NuunCommands`), and whether nüün is its target (nil: the responder chain).
     static let commandActions: [String: (action: Selector, own: Bool)] = [
         "app.about": (#selector(showAbout), true),
+        "app.check_updates": (#selector(checkUpdates), true),
         "app.settings": (#selector(settings), true),
         "app.toggle_sounds": (#selector(toggleSounds), true),
         "app.hide": (#selector(NSApplication.hide(_:)), false),
