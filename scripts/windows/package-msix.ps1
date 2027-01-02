@@ -11,7 +11,7 @@
 #      del certificado, que la persona puede confiar desde el Setup.
 # Firma con el certificado de desarrollo de la suite, CN=nu9ve dev (local), que el script común crea en CurrentUser\My si no
 # existe, o con el de -Subject, que ya debe estar ahí (release.ps1 usa CN=nu9ve.xyz). Para Windows, otra firma es otra app:
-# el Setup quita la anterior al terminar. No pide administrador: confiar en él es otro paso (el Setup lo ofrece, o trust-dev-cert.ps1).
+# el Setup quita la anterior al terminar. No pide administrador: confiar en él es otro paso (el Setup lo ofrece, o el trust-dev-cert.ps1 del core).
 #
 # Uso: powershell -NoProfile -File scripts\windows\package-msix.ps1 [-NoSign] [-Revision N] [-SkipEngine] [-SkipBuild] [-SkipSetup] [-Subject 'CN=…']
 #   -SkipEngine empaqueta el motor que ya está en engine\target\release; -SkipBuild, todo dist\windows\stage.

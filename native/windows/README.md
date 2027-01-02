@@ -128,7 +128,7 @@ powershell -File scripts\windows\qa-skins.ps1 -Out "$env:TEMP\nuun-qa\shots"
 powershell -File scripts\windows\qa-skins.ps1 -Skins win9x -Pages ingest -Compact
 ```
 
-Cada skin × página se captura en una raíz temporal que se borra al terminar. `scripts\windows\ui-invoke.ps1 -ProcessId <pid> -List` recorre el árbol de UI Automation (el de Narrador), y `-Name "Revisar plan"` invoca un control. Las capturas sirven para revisar a mano: no reemplazan las del README ([capturas del producto](../../docs/development.md#capturas-del-producto)).
+Cada skin × página se captura en una raíz temporal que se borra al terminar. `vendor\nu9ve-core\scripts\windows\ui-invoke.ps1 -ProcessId <pid> -List` recorre el árbol de UI Automation (el de Narrador), y `-Name "Revisar plan"` invoca un control. Las capturas sirven para revisar a mano: no reemplazan las del README ([capturas del producto](../../docs/development.md#capturas-del-producto)).
 
 **La suite en QA.** Con `NUUN_QA_ROOT` nunca contesta el agente de la persona ni se leen sus carpetas:
 - los mapas, la señal de grabación y las apps instaladas salen de `controllers`, `recording` e `installed` dentro de la raíz de QA;
@@ -168,7 +168,7 @@ powershell -File scripts\windows\package-msix.ps1
 - **El tablero** (`BoardScene.cs`): Ingreso, Flujos y Biblioteca pasan de «En andén» a «Listo» con el porcentaje real. Son las partes de nüün, no pasos de Windows.
 - **Dos estilos:** Moderno y Cartel. El que se elige queda como ícono de la app (Bender u Original) en `theme.json`; lo demás del tema no se toca.
 - **Si nüün está abierto**, espera a que se cierre y nunca lo cierra: puede estar copiando (`RunningNuun.cs`).
-- **Si Windows no conoce el certificado**, ofrece confiar en él con un solo permiso de administrador. A mano, como administrador: `scripts\windows\trust-dev-cert.ps1`; `-Remove` lo quita.
+- **Si Windows no conoce el certificado**, ofrece confiar en él con un solo permiso de administrador. A mano, como administrador y desde la raíz del repo: `vendor\nu9ve-core\scripts\windows\trust-dev-cert.ps1`; `-Remove` lo quita.
 - **Sin paquete dentro**, o con `--demo`, es una demostración rotulada que no escribe nada. Con `--quiet` instala sin ventana y devuelve un código de salida.
 - **Sus textos están sólo en español.** El anterior seguía el idioma de Windows; `Nu9ve.Stage` todavía no.
 

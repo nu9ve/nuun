@@ -19,7 +19,7 @@ param(
     [string[]]$Skins = @('glass', 'classicMac', 'win9x', 'terminal', 'gothic'),
     [string[]]$Screens = @(
         'home', 'ingest', 'flows',
-        'library:projects', 'library:files', 'library:tray', 'library:disks', 'library:controllers', 'library:activity',
+        'library:projects', 'library:days', 'library:speech', 'library:files', 'library:tray', 'library:disks', 'library:controllers', 'library:activity',
         'settings:profiles', 'settings:disks', 'settings:suite', 'settings:account', 'settings:conversations',
         'settings:ingest', 'settings:capture', 'settings:snapshots', 'settings:appearance', 'settings:language',
         'settings:runtime'),
@@ -38,7 +38,7 @@ if (-not (Test-Path $Exe)) {
 }
 $Exe = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
-$capture = Join-Path $PSScriptRoot 'capture-window.ps1'
+$capture = Join-Path $PSScriptRoot '..\..\vendor\nu9ve-core\scripts\windows\capture-window.ps1'
 $known = @('home', 'ingest', 'flows', 'library', 'settings')
 
 # Compact is the quick importer: one screen per skin.
