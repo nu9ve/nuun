@@ -31,6 +31,7 @@ public static class Glyphs
     public const string Snapshots = "\uE81C";     // clock.arrow.circlepath
     public const string Appearance = "\uE790";    // paintpalette
     public const string Language = "\uE774";      // globe
+    public const string Versions = "\uE896";      // arrow.down.circle
     public const string Diagnostics = "\uE9D9";   // stethoscope
     public const string Controllers = "\uE7FC";   // pianokeys
     public const string Sort = "\uE8CB";          // arrow.up.arrow.down

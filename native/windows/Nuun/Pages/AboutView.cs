@@ -18,7 +18,7 @@ public static class AboutView
 {
     public static UIElement Build(AppState state)
     {
-        var version = MainWindow.Version.Split('+')[0];
+        var version = Platform.AppUpdates.Version;
         var facts = Facts(state, version);
         var report = Presentation.AboutReport(version, BuildId()) + "\n" + string.Join("\n", facts.Select(f => $"{f.Label}: {f.Value}"));
         var copy = UI.Button(Loc.T("Copiar versión"), () =>
@@ -40,6 +40,7 @@ public static class AboutView
             UI.Text("nüün", TextRole.Display, 44),
             UI.Text(Loc.T("Una multiherramienta para creadores: organiza archivos, almacenamiento y pequeños flujos."), TextRole.Body),
             UI.Text(Loc.F("Versión {0} ({1}) · Windows", version, BuildId()), TextRole.Muted),
+            UpdateLine.Build(),
             table,
             copy,
             UI.Rule(),

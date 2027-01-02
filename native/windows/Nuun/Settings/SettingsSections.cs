@@ -466,6 +466,16 @@ static class SettingsSections
             pending);
     }
 
+    // ---------- Versiones ----------
+
+    /// <summary>Whether nüün asks alone, and asking now.</summary>
+    public static UIElement Versions() => UI.Column(Space.S12,
+        Heading(Glyphs.Versions, Loc.T("Versiones")),
+        Switch(Loc.T("Avisar cuando haya una versión nueva"), AppUpdates.Checker.Automatic, on => AppUpdates.Checker.Automatic = on),
+        Caption(Loc.T("nüün pregunta a GitHub una vez al día, sin mandar nada tuyo. Nunca descarga ni instala por su cuenta.")),
+        UI.Rule(),
+        UpdateLine.Build());
+
     // ---------- Diagnóstico ----------
 
     public static UIElement Diagnostics(SettingsContext context)

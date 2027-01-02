@@ -99,3 +99,4 @@
 "Mientras suena una nota de voz en la Bandeja, la interfaz y los resultados callan." = "While a voice note plays in the Inbox, the interface and the results stay silent.";
 "Esta copia de nüün no trae los archivos de sonido, así que calla aunque estén encendidos aquí." = "This copy of nüün does not include the sound files, so it stays quiet even when they are on here.";
 "El volumen de los avisos lo pone Windows; en 0 %, nüün los manda sin sonido." = "Windows sets the volume of notifications; at 0 %, nüün sends them without sound.";
+"Abre la página de descargas. El instalador nuevo se pone sobre esta copia." = "Opens the downloads page. The new installer goes over this copy.";

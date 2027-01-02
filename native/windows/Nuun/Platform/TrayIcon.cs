@@ -21,7 +21,7 @@ public sealed unsafe class TrayIcon : IDisposable
     const uint IconId = 1;
     const string WindowClass = "nuun.tray";
 
-    enum Command : uint { Open = 1, Importer, Cancel, Settings, Mute, Quit }
+    enum Command : uint { Open = 1, Importer, Cancel, Settings, Updates, Mute, Quit }
 
     static nuint Id(Command command) => (uint)command;
 
@@ -186,6 +186,7 @@ public sealed unsafe class TrayIcon : IDisposable
             Win32.AppendMenuW(menu, busy ? Win32.MF_STRING : Win32.MF_GRAYED, Id(Command.Cancel), Loc.T("Cancelar operación"));
             Win32.AppendMenuW(menu, Win32.MF_SEPARATOR, 0, null);
             Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Settings), Loc.T("Ajustes…"));
+            Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Updates), Loc.T("Buscar actualizaciones…"));
             Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Mute), Sounds.MuteTitle + "\tCtrl+Alt+S");
             Win32.AppendMenuW(menu, Win32.MF_STRING, Id(Command.Quit), Loc.T(busy ? "Salir (pausa la copia)" : "Salir"));
             Win32.SetMenuDefaultItem(menu, (uint)Command.Open, 0);
@@ -209,6 +210,12 @@ public sealed unsafe class TrayIcon : IDisposable
             case Command.Importer: Activation.Go("importer"); break;
             case Command.Cancel: shell.State.Cancel(); break;
             case Command.Settings: shell.OpenSettings(); break;
+            // The answer shows in Acerca de, whatever it is; during a copy the window stays on it.
+            case Command.Updates:
+                shell.BringToFront();
+                if (!shell.State.Busy) shell.Navigate("about");
+                _ = AppUpdates.Checker.CheckAsync();
+                break;
             case Command.Mute: Sounds.ToggleMuted(); break;
             case Command.Quit: quit(); break;
         }

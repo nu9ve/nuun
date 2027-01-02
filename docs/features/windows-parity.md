@@ -23,7 +23,7 @@ En la tabla de fases, «Compila» quiere decir `cargo build`, `clippy -D warning
 | Fase | Estado | Hecho | Falta |
 | --- | --- | --- | --- |
 | **W0** Base | Compila | Motor en Windows (lote 1). Sin Python en `AppState`, `RpcConnection` ni Ajustes. `OneShotWorker` y `EngineEnvelope` del core. Textos de «maqueta» sólo donde de verdad lo es. Job manual `windows-client` en `checks.yml`. | No consta ninguna corrida del job manual. |
-| **W1** Shell | Compila | Ctrl+1 a Ctrl+6 desde `ShortcutCatalog`. Seis subpestañas. Badge de atención con la cuenta de la Mac. Marco por modo y `processing`. Barra con chips de disco, acción larga con Cancelar y «Poner al día…». Piezas en `Nuun/Ui` (`PageHeader`, `SectionHeader`, `EmptyState`, `Banner`, `ActionFooter`, `SkinDialog`, `Space`). Ajustes en ventana con las once secciones. Acerca de con los datos reales. | Ver cada pantalla en los cinco skins junto a las de Mac (`qa-skins.ps1`). Llevar las piezas de `Nuun/Ui` a `Nu9ve.WinUI` del core, con los campos y listas con skin (`FieldSkin`, `FieldColors`), escritos el 27 dic. Las fuentes OFL. |
+| **W1** Shell | Compila | Ctrl+1 a Ctrl+6 desde `ShortcutCatalog`. Seis subpestañas. Badge de atención con la cuenta de la Mac. Marco por modo y `processing`. Barra con chips de disco, acción larga con Cancelar y «Poner al día…». Piezas en `Nuun/Ui` (`PageHeader`, `SectionHeader`, `EmptyState`, `Banner`, `ActionFooter`, `SkinDialog`, `Space`). Ajustes en ventana con las doce secciones. Acerca de con los datos reales. | Ver cada pantalla en los cinco skins junto a las de Mac (`qa-skins.ps1`). Llevar las piezas de `Nuun/Ui` a `Nu9ve.WinUI` del core, con los campos y listas con skin (`FieldSkin`, `FieldColors`), escritos el 27 dic. Las fuentes OFL. |
 | **W2** Ingreso | Compila | Cinco pasos de la Mac con barra de pasos. Miniaturas, selección múltiple, asignación por unidad y «+ Edición». `ProjectPicker` con fijados. Tabla del plan con los nombres reales. Expulsar en el motor (`CM_Request_Device_EjectW`) y en la ventana. El vigilante de tarjetas abre el importador rápido. Actividad y Archivos completos. | **La corrida física** (una SD y un disco USB reales, con un plan revisado que pide el usuario). F0 en Windows. Histórico Handycam. `missions_incorporate`. |
 | **W3** Inicio | Compila | Mosaico de dos columnas con divisor recordado. Paneles de Código, Notas rápidas, devyat, Finales, Conversaciones y Tandas (revisar, copiar y respaldar, con «Destinos de música», desde el lote 3). El recorrido Elegir · Revisar · Aplicar · Resultado, con su página por paso y la ventana `processing`. | Abrirlo y recorrerlo. Lo que el motor no declara en Windows queda deshabilitado con su motivo. |
 | **W4** Biblioteca | Compila (Discos completo desde el lote 3) | Proyectos (lista y cuadrícula, filtros, menú y fila expandida), Bandeja (filtros, detalle con audio, etiquetas y borrado), Jornadas y Revisar notas (27 dic, vistas en QA), Código, Archivos, Actividad y el mapa de Discos con `storage_overview` y `storage_tree`. Respaldos del catálogo en Ajustes. | Verlo en ventana. «Liberar copias verificadas» y «Reenlazar Clipper» de Revisar liberación siguen la decisión del §8.2. La señal de cambios de la Bandeja (§8.4); por ahora relee al activar la ventana. |
@@ -91,7 +91,7 @@ Más reglas:
 
 **Subpestañas de Biblioteca:** Proyectos, Archivos, Bandeja, Discos, Controladores y Actividad.
 
-**Ajustes:** barra lateral de 170 pt con once secciones: Perfiles, Discos, Suite, Cuenta (sólo con el agente), Conversaciones, Ingreso, Capturas, Respaldos del catálogo, Apariencia, Idioma y Diagnóstico. Recuerda la última.
+**Ajustes:** barra lateral de 170 pt con doce secciones: Perfiles, Discos, Suite, Cuenta (sólo con el agente), Conversaciones, Ingreso, Capturas, Respaldos del catálogo, Apariencia, Idioma, Versiones y Diagnóstico. Recuerda la última.
 
 ### 2.3 Sistema visual
 
@@ -182,7 +182,7 @@ Los nombres son los de la app. El detalle por vista, con sus métodos RPC, está
   - **Discos:** treemap por seguridad o por contenido, analizar y comparar carpetas, «Copiar al otro disco…» y «Acumulados…».
   - **Controladores:** aparatos MIDI, sus mapas y conflictos, la página de la suite y las luces de la suite.
   - **Actividad:** jobs, reanudar y descartar avisos.
-- **Ajustes:** las once secciones del 2.2. Las que tienen más peso:
+- **Ajustes:** las doce secciones del 2.2. Las que tienen más peso:
   - Discos: alta, adopción F0 y publicación del índice.
   - Suite: el agente.
   - Cuenta: login, llave del espacio y notas de otros dispositivos.

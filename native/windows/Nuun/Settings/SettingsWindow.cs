@@ -14,7 +14,7 @@ namespace Nuun.Settings;
 /// <summary>
 /// Ajustes, a window of its own (windows-app-v1 §7, as the Mac's Settings scene): Ctrl+, opens it or brings it forward,
 /// it remembers the section it was on, and it follows the same theme and skin as the main window. A sidebar of 170 with
-/// the Mac's eleven sections in its order; the section's content scrolls on the right.
+/// the Mac's twelve sections in its order; the section's content scrolls on the right.
 /// </summary>
 public sealed partial class SettingsWindow : Window
 {
@@ -30,6 +30,7 @@ public sealed partial class SettingsWindow : Window
         ("snapshots", "Respaldos del catálogo", Glyphs.Snapshots),
         ("appearance", "Apariencia", Glyphs.Appearance),
         ("language", "Idioma", Glyphs.Language),
+        ("updates", "Versiones", Glyphs.Versions),
         ("runtime", "Diagnóstico", Glyphs.Diagnostics),
     ];
 
@@ -183,6 +184,7 @@ public sealed partial class SettingsWindow : Window
             "snapshots" => SnapshotsSettings.Build(context),
             "appearance" => AppearanceSettings.Build(context),
             "language" => SettingsSections.Language(context),
+            "updates" => SettingsSections.Versions(),
             _ => SettingsSections.Diagnostics(context),
         };
         content.Content = new Border { Child = page, Padding = new Thickness(Space.S24, Space.S16, Space.S24, Space.S24), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };

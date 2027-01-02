@@ -129,12 +129,14 @@ public sealed partial class MainWindow : Window
         };
         // The first sound of this PC says it once, with how to turn them off (nu9ve-sound-v1 §7).
         Sounds.NoticeChanged += ShowBanners;
+        AppUpdates.Checker.Changed += ShowBanners;
         State.PropertyChanged += (_, e) => OnState(e.PropertyName);
         CatchUpState.Changed += () => DispatcherQueue.TryEnqueue(OnCatchUp);
         Activated += (_, e) =>
         {
             windowActive = e.WindowActivationState != WindowActivationState.Deactivated;
             ingest?.SetActive(windowActive);
+            if (windowActive) AppUpdates.Look();
         };
         // The last frame of the mode on screen, for the next time it opens (windows-app-v1 §2). Ajustes closes with it,
         // also when App cancels the close to keep nüün in the notification area (HideToTray does the same).
@@ -411,6 +413,12 @@ public sealed partial class MainWindow : Window
             banners.Children.Add(Banner.Build(BannerTone.Info, Loc.T("Los sonidos de la interfaz están encendidos"), Sounds.DismissNotice,
                 (Loc.T("Silenciar"), () => { if (!Sounds.Muted) Sounds.ToggleMuted(); }),
                 (Loc.T("Ajustes"), () => { Sounds.DismissNotice(); OpenSettings("appearance.sounds"); })));
+        // It stops nothing: never while nüün copies, nor in the small importer. «Después» brings it back in three days.
+        if (State.Mode == WindowMode.Full && !State.Busy && AppUpdates.Checker.Notice is { } release)
+            banners.Children.Add(Banner.Build(BannerTone.Info, AppUpdates.Title(release), null,
+                (Loc.T("Descargar…"), () => { AppUpdates.Checker.Later(); AppUpdates.OpenDownloads(); }),
+                (Loc.T("Después"), AppUpdates.Checker.Later),
+                (Loc.T("Omitir esta versión"), AppUpdates.Checker.Skip)));
         var gutter = WindowLayout.Gutter(root.ActualWidth > 0 ? root.ActualWidth : 1180);
         banners.Margin = banners.Children.Count == 0 ? new Thickness(0) : new Thickness(gutter, Space.S8, gutter, 0);
     }
@@ -667,7 +675,7 @@ public sealed partial class MainWindow : Window
                 UpdateIndicator();
                 break;
             case nameof(AppState.Step) or nameof(AppState.Source) or nameof(AppState.Busy):
-                if (property == nameof(AppState.Busy)) BuildBar();
+                if (property == nameof(AppState.Busy)) { BuildBar(); ShowBanners(); }
                 UpdateSubtitle();
                 if (State.Mode == WindowMode.Processing) processing?.Update();
                 else if (page == "ingest") { ingest?.Rebuild(); if (runView.Choosing is not null) DrawChoosingBar(); }

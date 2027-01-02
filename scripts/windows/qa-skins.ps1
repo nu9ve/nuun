@@ -4,7 +4,7 @@
 # mano junto a las de la Mac; no reemplazan las del README (docs/development.md#capturas-del-producto).
 #
 # Pantallas: Inicio, Ingreso, Flujos, las seis subpestanas de Biblioteca (Proyectos, Archivos, Bandeja, Discos,
-# Controladores y Actividad) y Ajustes, en sus once secciones (la ventana de Ajustes se captura sola, por su titulo).
+# Controladores y Actividad) y Ajustes, en sus doce secciones (la ventana de Ajustes se captura sola, por su titulo).
 # La subpestana y la seccion se eligen como las recuerda la app: window.json en la raiz de QA (librarySection,
 # settingsSection), escrito antes de abrirla.
 #
@@ -21,7 +21,7 @@ param(
         'home', 'ingest', 'flows',
         'library:projects', 'library:days', 'library:speech', 'library:files', 'library:tray', 'library:disks', 'library:controllers', 'library:activity',
         'settings:profiles', 'settings:disks', 'settings:suite', 'settings:account', 'settings:conversations',
-        'settings:ingest', 'settings:capture', 'settings:snapshots', 'settings:appearance', 'settings:language',
+        'settings:ingest', 'settings:capture', 'settings:snapshots', 'settings:appearance', 'settings:language', 'settings:updates',
         'settings:runtime'),
     [switch]$Compact,
     [string]$Exe = (Join-Path $PSScriptRoot '..\..\native\windows\Nuun\bin\Debug\net10.0-windows10.0.22000.0\win-x64\Nuun.exe'),
