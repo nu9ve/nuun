@@ -1,16 +1,15 @@
-using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 
 namespace Nuun;
 
-// origen: nove apps/windows/Nove/Program.cs (Main propio, redirección de instancia antes de XAML).
+// Main propio; el arranque, la segunda apertura y el error de antes de la ventana son de AppEntry (Nu9ve.WinUI).
 // Un ejecutable, varios roles (windows-app-v1 §8): hoy la ventana con su ícono en el área de notificación;
 // `--page` abre una vista concreta (capturas de QA con NUUN_QA_ROOT) y `nuun://show?…` abre donde apunta (con
 // paquete lo declara el MSIX; sin paquete se registra por usuario al abrir, ProtocolRegistration).
 public static class Program
 {
-    const string InstanceKey = "nuun-main-window";
+    /// <summary>One window for each person; App.Restart gives it up and takes it back.</summary>
+    public const string InstanceKey = "nuun-main-window";
 
     /// <summary>
     /// `--page ingest|flows|library|about`, or `settings` for the Ajustes window (QA and shortcuts from outside); also
@@ -45,46 +44,21 @@ public static class Program
             _ => Nuun.Core.Shell.WindowMode.Full,
         };
         RequestedMaqueta = args.Contains("--maqueta");
-        // QA runs are separate instances so a capture never steals the user's window.
-        if (!Nu9ve.WinUI.Storage.IsQa && RedirectToExisting(InstanceKey)) return 0;
-        // Without a package nobody declares `nuun://`: register it for this user (the MSIX declares its own).
-        Nuun.Platform.ProtocolRegistration.EnsureForThisUser();
-        // A cold start by a `nuun://show` link or a notice opens where it points (the running instance gets the
-        // same through AppInstance.Activated, in App).
-        if (Nuun.Platform.Activation.Prepare(Nuun.Platform.Activation.Read(AppInstance.GetCurrent().GetActivatedEventArgs(), args)) is { } page)
-            RequestedPage = page;
-        Application.Start(init =>
+        // A second launch goes to the window that is open and lets it come to the front; a QA run is always its own.
+        return Nu9ve.WinUI.AppEntry.Run(InstanceKey, () => new App(), prepare: () =>
         {
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            try { _ = new App(); }
-            catch (Exception error)
-            {
-                // A failure before the first window has nowhere to show: keep it for diagnosis (no media data).
-                Nu9ve.WinUI.Storage.Write("last-start-error.txt", $"{DateTimeOffset.UtcNow:O}\n{error}\n");
-                throw;
-            }
+            // Without a package nobody declares `nuun://`: register it for this user (the MSIX declares its own).
+            Nuun.Platform.ProtocolRegistration.EnsureForThisUser();
+            // A cold start by a `nuun://show` link or a notice opens where it points (the running instance gets the
+            // same through AppInstance.Activated, in App).
+            if (Nuun.Platform.Activation.Prepare(Nuun.Platform.Activation.Read(AppInstance.GetCurrent().GetActivatedEventArgs(), args)) is { } page)
+                RequestedPage = page;
         });
-        return 0;
     }
 
     static string? Value(string[] args, string name)
     {
         var index = Array.IndexOf(args, name);
         return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
-    }
-
-    static bool RedirectToExisting(string key)
-    {
-        var main = AppInstance.FindOrRegisterForKey(key);
-        if (main.IsCurrent) return false;
-        var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-        using var done = new ManualResetEventSlim();
-        Task.Run(async () =>
-        {
-            try { await main.RedirectActivationToAsync(activation); }
-            finally { done.Set(); }
-        });
-        done.Wait(TimeSpan.FromSeconds(10));
-        return true;
     }
 }

@@ -179,7 +179,7 @@ public partial class App : Application
     /// <summary>The restart did not start: this process takes the instance key back (Program.InstanceKey), so a second launch still comes here.</summary>
     static bool StayMain()
     {
-        if (!Storage.IsQa) _ = AppInstance.FindOrRegisterForKey("nuun-main-window");
+        if (!Storage.IsQa) _ = AppInstance.FindOrRegisterForKey(Program.InstanceKey);
         return false;
     }
 
@@ -201,5 +201,6 @@ public partial class App : Application
         tray?.Dispose();
         tray = null;
         Notifier.Uninstall();
+        Sounds.Detach();
     }
 }

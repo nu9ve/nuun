@@ -148,6 +148,8 @@ public sealed partial class MainWindow : Window
     {
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         Activate();
+        // Activate alone can leave it behind when what opened it was another process (a second launch, a link, a notice).
+        Platform.Win32.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
     /// <summary>
