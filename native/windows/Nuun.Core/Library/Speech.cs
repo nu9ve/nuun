@@ -111,6 +111,8 @@ public sealed class SpeechAnswer
     public bool Indexed { get; }
     /// <summary>How Clipper answered the last time: `ok`, `none` (not asked), `unavailable` or `failed`.</summary>
     public string Clipper { get; }
+    /// <summary>Videos whose transcript is only in Clipper's cache; null when it does not say.</summary>
+    public int? Unsaved { get; }
 
     public SpeechAnswer(JsonNode? value)
     {
@@ -123,6 +125,7 @@ public sealed class SpeechAnswer
         Seconds = J.D(value, "seconds");
         Indexed = J.S(value, "indexed_at").Length > 0;
         Clipper = J.S(value, "clipper");
+        Unsaved = value?["unsaved"] is null ? null : J.I(value, "unsaved");
     }
 }
 
@@ -343,6 +346,19 @@ public static class SpeechText
         "failed" => Loc.T("Clipper no pudo dar su lista de transcripciones; actualízalo para sumar lo nuevo."),
         "unavailable" when answer.Videos == 0 => Loc.T("En este PC no está Clipper, que transcribe los videos: por ahora se busca en tus notas."),
         "unavailable" => Loc.T("En este PC no está Clipper: de lo nuevo sólo se suma lo que ya esté transcrito en el respaldo."),
+        _ => null,
+    };
+
+    /// <summary>
+    /// The transcripts without a backup, which the Mac's `SpeechBackupSheet` copies to MEDIA with Clipper's files: this
+    /// client has no such sheet, and says so. Null when there is nothing to say.
+    /// </summary>
+    public static string? Backup(SpeechAnswer answer) => answer switch
+    {
+        { Clipper: "unavailable" } => Loc.T("Respaldar transcripciones pide Clipper: en nüün para Windows todavía no se puede."),
+        { Unsaved: > 0 and var videos } => Loc.Count(videos,
+            "La transcripción de {0} video está sólo en la caché de Clipper: nüün para Windows todavía no la respalda.",
+            "Las transcripciones de {0} videos están sólo en la caché de Clipper: nüün para Windows todavía no las respalda."),
         _ => null,
     };
 

@@ -11,9 +11,9 @@ public class SpeechTests
     /// <summary>A line with what is marked between brackets.</summary>
     static string Marked(IEnumerable<SpeechPart> parts) => string.Concat(parts.Select(part => part.Match ? $"[{part.Text}]" : part.Text));
 
-    static SpeechAnswer Answer(int videos = 0, int notes = 0, string clipper = "ok", bool searched = true, double seconds = 0) => new(new JsonObject
+    static SpeechAnswer Answer(int videos = 0, int notes = 0, string clipper = "ok", bool searched = true, double seconds = 0, int? unsaved = null) => new(new JsonObject
     {
-        ["searched"] = searched, ["groups"] = new JsonArray(), ["videos"] = videos, ["notes"] = notes, ["seconds"] = seconds, ["clipper"] = clipper,
+        ["searched"] = searched, ["groups"] = new JsonArray(), ["videos"] = videos, ["notes"] = notes, ["seconds"] = seconds, ["clipper"] = clipper, ["unsaved"] = unsaved,
     });
 
     [Fact]
@@ -165,6 +165,17 @@ public class SpeechTests
         Assert.Null(SpeechText.Clipper(Answer(1)));
         Assert.Null(SpeechText.Clipper(Answer(1, clipper: "none")));
         Assert.Equal("Se puede buscar en 1 video (1 h) y 1 nota.", SpeechText.Reach(Answer(1, 1, seconds: 3600)));
+    }
+
+    [Fact]
+    public void WhatHasNoBackupIsSaidWithWhyNot()
+    {
+        Assert.Contains("pide Clipper", SpeechText.Backup(Answer(1, clipper: "unavailable")));
+        Assert.StartsWith("La transcripción de 1 video", SpeechText.Backup(Answer(1, unsaved: 1)));
+        Assert.StartsWith("Las transcripciones de 3 videos", SpeechText.Backup(Answer(4, unsaved: 3)));
+        // All of it has a backup, or this Clipper does not say.
+        Assert.Null(SpeechText.Backup(Answer(1, unsaved: 0)));
+        Assert.Null(SpeechText.Backup(Answer(1)));
     }
 
     [Fact]

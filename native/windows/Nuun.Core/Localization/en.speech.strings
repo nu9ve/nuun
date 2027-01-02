@@ -13,6 +13,9 @@
 "Sólo se busca en lo que Clipper ya transcribió. El índice se queda en este PC." = "Only what Clipper has already transcribed is searched. The index stays on this PC.";
 "Los videos los transcribe Clipper, que no está en este PC. Tus notas se podrán buscar aquí en cuanto tengas alguna." = "Videos are transcribed by Clipper, which is not on this PC. Your notes can be searched here as soon as you have one.";
 "En este PC no está Clipper, que transcribe los videos: por ahora se busca en tus notas." = "Clipper, which transcribes videos, is not on this PC: for now, your notes are searched.";
+"Respaldar transcripciones pide Clipper: en nüün para Windows todavía no se puede." = "Backing up transcripts needs Clipper: nüün for Windows can't do it yet.";
+"La transcripción de {0} video está sólo en la caché de Clipper: nüün para Windows todavía no la respalda." = "The transcript of {0} video is only in Clipper's cache: nüün for Windows doesn't back it up yet.";
+"Las transcripciones de {0} videos están sólo en la caché de Clipper: nüün para Windows todavía no las respalda." = "The transcripts of {0} videos are only in Clipper's cache: nüün for Windows doesn't back them up yet.";
 "En este PC no está Clipper: de lo nuevo sólo se suma lo que ya esté transcrito en el respaldo." = "Clipper is not on this PC: of what is new, only what is already transcribed in the backup is added.";
 "El motor de esta instalación todavía no busca en lo dicho. Actualiza nüün para usarlo." = "This installation's engine cannot search what was said yet. Update nüün to use it.";
 "Ese video ya no está en lo leído; busca de nuevo." = "That video is no longer in what was read; search again.";

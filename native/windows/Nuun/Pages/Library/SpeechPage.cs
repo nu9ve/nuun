@@ -502,15 +502,19 @@ sealed class SpeechView
         if (!store.Loaded) return;
         var reach = SpeechText.Reach(store.Page);
         var clipper = SpeechText.Clipper(store.Page);
-        if (footer.Tag as string == reach + clipper) return;
-        footer.Tag = reach + clipper;
+        var backup = SpeechText.Backup(store.Page);
+        if (footer.Tag as string == reach + clipper + backup) return;
+        footer.Tag = reach + clipper + backup;
         footer.Inlines.Clear();
         footer.Inlines.Add(new Run { Text = reach });
-        if (clipper is null) return;
-        var note = new Run { Text = " " + clipper };
-        // Without Clipper is how this PC is; that it failed is something to solve.
-        if (store.Page.Clipper == "failed") note.Foreground = ThemeService.Current.Brush("warning");
-        footer.Inlines.Add(note);
+        if (clipper is not null)
+        {
+            var note = new Run { Text = " " + clipper };
+            // Without Clipper is how this PC is; that it failed is something to solve.
+            if (store.Page.Clipper == "failed") note.Foreground = ThemeService.Current.Brush("warning");
+            footer.Inlines.Add(note);
+        }
+        if (backup is not null) footer.Inlines.Add(new Run { Text = " " + backup });
     }
 
     void DrawPanes()
