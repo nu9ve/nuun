@@ -72,15 +72,17 @@ Sin él la app compila y corre igual, y Suite dice que esta copia no lo trae.
 
   Al conectar una tarjeta se abre el importador rápido.
 - **Flujos:** barra de 210 con los diez flujos. Por flujo: la tubería de la receta, lo pendiente, discos y qué sigue. Finales con sus carpetas, y «Lo que falta» detrás del interruptor de Diagnóstico.
-- **Biblioteca, siete subpestañas en el orden de la Mac:**
-  - **Proyectos:** Medios y Código, en lista o cuadrícula. En Código, «Commit» se queda en este PC y «Commit y subir» también lo sube; lo que git no sigue se agrega a `.gitignore` desde su fila;
+- **Biblioteca, ocho subpestañas en el orden de la Mac:**
+  - **Proyectos:** Medios y Código, en lista o cuadrícula. En Código, «Commit» se queda en este PC y «Commit y subir» también lo sube; lo que git no sigue se agrega a `.gitignore` desde su fila. Se ordena también por «Más cambios». Un repo sin commits en seis meses está dormido: sólo «Actualizar todo» le pregunta a su remoto, el filtro «Activos» lo deja fuera, e Inicio no lo lista pero dice cuántos tienen pendientes;
   - **Archivos:** respaldos, copiar al SSD, restaurar y exportar;
   - **Jornadas:** lo grabado en cada salida en una línea de tiempo por fuente, con la tarjeta conectada; asigna proyecto a lo que no está guardado, con deshacer ([cómo funciona](../../docs/features/day-and-search.md#1-vista-por-jornada));
-  - **Bandeja:** filtros, detalle con audio, etiquetas y borrado confirmado. «Revisar · N», o la ficha «Notas · N» de Inicio, la abre para decidir una nota a la vez ([Revisar notas](../../docs/features/product-flows.md#revisar-notas));
+  - **Lo dicho:** busca en lo que Clipper ya transcribió de los videos respaldados y en las notas. **Todavía no respalda transcripciones** como la Mac, porque pide Clipper, y lo dice al pie;
+  - **Bandeja:** filtros, orden (Recientes, Últimos cambios, Por app o Nombre, el mismo en las Notas rápidas de Inicio) y de qué app son, detalle con audio, etiquetas y borrado confirmado. «Revisar · N», o la ficha «Notas · N» de Inicio, la abre para decidir una nota a la vez ([Revisar notas](../../docs/features/product-flows.md#revisar-notas));
   - **Discos:** el mapa del motor por disco y carpeta;
   - **Controladores:** qué app tiene cada control de los aparatos MIDI, qué choca y quién gana, la página que muestra el Launchpad con todo cerrado y los looks y grupos de luces de la suite. También enciende «Poner al día» en el Launchpad;
   - **Actividad:** jobs, reanudar y descartar avisos.
 - **Ajustes:** ventana propia (Ctrl+,) que recuerda la sección y sigue el tema de la principal. Tiene las once secciones de la Mac, en su orden: Perfiles, Discos, Suite, Cuenta, Conversaciones, Ingreso, Capturas, Respaldos del catálogo, Apariencia, Idioma y Diagnóstico. Perfiles, Discos, Conversaciones, Capturas y Apariencia van en pestañas y recuerdan la última. Suite instala, actualiza y arranca el agente, sólo cuando se pide. Cuenta necesita un agente con el módulo de cuenta (`nu9ve-cloud.exe`), que nüün no lleva; sin él, dice qué falta. Se cierra cuando la ventana principal se oculta en el área de notificación.
+- **Números:** el brillo y la temperatura de las luces, el color base y los volúmenes usan el deslizador de la suite (`NuSlider`). Mandan o guardan una sola vez, al soltar; Alt afina, Mayús da pasos largos, y responden a las flechas y a la rueda. Inicio o el doble clic restablecen: en una luz, a lo que tenía.
 - **Atajos** (los de la Mac, con Ctrl):
   - 1 Inicio, 2 Ingreso, 3 Archivos, 4 Actividad, 5 Discos, 6 Flujos;
   - `\` cambia de modo, F11 pantalla completa;
@@ -94,6 +96,7 @@ Sin él la app compila y corre igual, y Suite dice que esta copia no lo trae.
 ## Sistema
 
 - **Área de notificación:** el ícono de nüün con el menú de la Mac. Abrir nüün…, Importador rápido…, Cancelar operación, Ajustes…, Silenciar sonidos y Salir. Marca «…» mientras algo corre y «•» cuando algo espera a la persona.
+- **Abrir nüün otra vez** trae al frente la ventana que ya está, aunque esté minimizada o en el área de notificación (`AppEntry` del core).
 - **Cerrar, pausar y salir son cosas distintas:**
   - la X oculta la ventana si hay trabajo en curso o si Ajustes → «Seguir en el área de notificación» está encendido; el trabajo sigue y su final llega como aviso;
   - «Salir» pausa una copia en un punto recuperable y después cierra.
@@ -170,7 +173,7 @@ powershell -File scripts\windows\package-msix.ps1
 - **Si nüün está abierto**, espera a que se cierre y nunca lo cierra: puede estar copiando (`RunningNuun.cs`).
 - **Si Windows no conoce el certificado**, ofrece confiar en él con un solo permiso de administrador. A mano, como administrador y desde la raíz del repo: `vendor\nu9ve-core\scripts\windows\trust-dev-cert.ps1`; `-Remove` lo quita.
 - **Sin paquete dentro**, o con `--demo`, es una demostración rotulada que no escribe nada. Con `--quiet` instala sin ventana y devuelve un código de salida.
-- **Sus textos están sólo en español.** El anterior seguía el idioma de Windows; `Nu9ve.Stage` todavía no.
+- **En español o inglés:** el selector de la ventana cambia la página, el tablero y la espera sin reiniciar la instalación.
 
 **Las letras responden al ratón:** la que toca gira; las del nombre buscan otra palabra (foto, cine, dron, voz), un clic la escribe entera y al salir vuelve nüün. El 9 enseña el sol mientras se queda el ratón encima. El porcentaje nunca gira. Una palabra nueva pide sus letras en la fila grande de `paletas.png` (`Arte/tablero.html`) y en `BoardScene.BigLetters`, en el mismo orden.
 
@@ -195,7 +198,7 @@ Los mosaicos de Inicio y la barra de tareas del paquete salen del mismo generado
 
 ## Límites
 
-- **La mayoría de las pantallas no consta como revisada.** La app está instalada y se ve bien, pero nadie la ha recorrido pantalla por pantalla. El 23 dic se abrió la app en QA: la barra con la marca se ve bien en Original, Macintosh, Windows 9x y Terminal, y en maqueta también **Inicio** (Original y Windows 9x, a 1280 y 760 de ancho, ocultar un panel y restablecer) y el primer paso de Ingreso. Inicio no se ha visto con el motor ni con pendientes en sus paneles. El 26 dic se vieron Inicio y Ajustes → Apariencia; el 27, con datos inventados y en los cinco skins, Jornadas, Lo dicho y el editor de flujos. Nada se ha probado con una SD ni un disco USB reales.
+- **La mayoría de las pantallas no consta como revisada.** La app está instalada y se ve bien, pero nadie la ha recorrido pantalla por pantalla. El 23 dic se abrió la app en QA: la barra con la marca se ve bien en Original, Macintosh, Windows 9x y Terminal, y en maqueta también **Inicio** (Original y Windows 9x, a 1280 y 760 de ancho, ocultar un panel y restablecer) y el primer paso de Ingreso. Inicio no se ha visto con el motor ni con pendientes en sus paneles. El 26 dic se vieron Inicio y Ajustes → Apariencia; el 27, con datos inventados y en los cinco skins, Jornadas, Lo dicho y el editor de flujos. El 2 ene, con notas, repos y luces inventados: el orden y el filtro de las notas, Código en Inicio y en Biblioteca, y los deslizadores de luces, color y volúmenes, movidos por UI Automation. Siguen sin probarse con ratón, rueda, dedo y Narrador. Nada se ha probado con una SD ni un disco USB reales.
 - El ingreso sólo se probó, el 16 nov, con carpetas locales en NTFS. Faltan la SD y el disco USB reales, y nunca se liberó una tarjeta desde Windows.
 - Instalada sólo en el PC de desarrollo. Falta una máquina limpia y una firma pública.
 - **Suite, Controladores, Luces, el Launchpad y «Trabajar aquí» están vistos sólo con un agente de prueba y luces falsas (`NU9VE_QA_LIGHTS`);** falta un Launchpad y un puente reales. Lo que falta frente a la Mac está en el [plan de paridad](../../docs/features/windows-parity.md#w6--suite-y-agente-en-windows).
