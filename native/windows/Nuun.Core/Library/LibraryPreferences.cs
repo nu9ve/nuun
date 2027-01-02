@@ -5,7 +5,7 @@ namespace Nuun.Core.Library;
 
 /// <summary>
 /// What Biblioteca remembers between launches, as the Mac app's `@AppStorage` keys (`projectsKind`,
-/// `projectFilter`, `projectFacet`, `projectLayout`, `codeProjectFilter`, `codeProjectOrder`). Pure: the page reads
+/// `projectFilter`, `projectFacet`, `projectLayout`, `codeProjectFilter`, `codeProjectOrder`, `homeCodeOrder`, `trayOrder`). Pure: the page reads
 /// and writes the text through the shell's storage (`library.json`).
 /// </summary>
 public sealed class LibraryPreferences
@@ -20,6 +20,10 @@ public sealed class LibraryPreferences
     public string ProjectLayout { get; set; } = "list";
     public string CodeFilter { get; set; } = "all";
     public string CodeOrder { get; set; } = "recent";
+    /// <summary>Which repos lead Inicio's «Código».</summary>
+    public string HomeCodeOrder { get; set; } = "recent";
+    /// <summary>How every list of notes is ordered (<see cref="Tray.OrderKeys"/>).</summary>
+    public string TrayOrder { get; set; } = "recent";
     /// <summary>The editor a repo opens with (an .exe the person chose); empty until chosen.</summary>
     public string CodeEditor { get; set; } = "";
 
@@ -40,7 +44,9 @@ public sealed class LibraryPreferences
         preferences.ProjectFacet = J.S(node, "project_facet");
         preferences.ProjectLayout = Pick("project_layout", "list", "list", "grid");
         preferences.CodeFilter = Pick("code_filter", "all", CodeProjects.FilterKeys);
-        preferences.CodeOrder = Pick("code_order", "recent", "recent", "pending", "name");
+        preferences.CodeOrder = Pick("code_order", "recent", CodeProjects.OrderKeys);
+        preferences.HomeCodeOrder = Pick("home_code_order", "recent", CodeProjects.HomeOrderKeys);
+        preferences.TrayOrder = Pick("tray_order", "recent", Tray.OrderKeys);
         preferences.CodeEditor = J.S(node, "code_editor");
         return preferences;
     }
@@ -53,6 +59,8 @@ public sealed class LibraryPreferences
         ["project_layout"] = ProjectLayout,
         ["code_filter"] = CodeFilter,
         ["code_order"] = CodeOrder,
+        ["home_code_order"] = HomeCodeOrder,
+        ["tray_order"] = TrayOrder,
         ["code_editor"] = CodeEditor,
     }.ToJsonString();
 }

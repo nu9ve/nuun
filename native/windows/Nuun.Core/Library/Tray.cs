@@ -140,9 +140,12 @@ public sealed record TrayPageData(IReadOnlyList<TrayItem> Items, IReadOnlyList<T
     };
 }
 
-/// <summary>What the Bandeja asks for. Null is «any»; an empty profile or project is «without one».</summary>
+/// <summary>
+/// What the Bandeja asks for. Null is «any»; an empty profile or project is «without one». <paramref name="App"/> is applied
+/// here (<see cref="Tray.Arranged"/>): `items_inbox` has no such filter.
+/// </summary>
 public sealed record TrayFilter(string? Kind = null, string? Profile = null, string? Project = null, string Query = "", bool ShowDone = true,
-    bool ToReview = false)
+    bool ToReview = false, string? App = null)
 {
     /// <summary>The parameters of `items_inbox`.</summary>
     public JsonObject Parameters()
@@ -195,6 +198,32 @@ public static class Tray
     /// <summary>The kinds the Bandeja filters by, in the picker's order.</summary>
     public static readonly string[] Kinds = ["note", "link", "idea", "sound"];
     public const string MobileTag = "source:mobile";
+
+    /// <summary>
+    /// How a list of elements is ordered (`Tray.Order` on Mac): `recent`, when it was written or said; `edited`, the last
+    /// time it changed; `source`, by app and then by `recent`; `name`. What is pinned always leads.
+    /// </summary>
+    public static readonly string[] OrderKeys = ["recent", "edited", "source", "name"];
+
+    public static string OrderTitle(string order) => order switch
+    {
+        "edited" => Loc.T("Últimos cambios"),
+        "source" => Loc.T("Por app"),
+        "name" => Loc.T("Nombre"),
+        _ => Loc.T("Recientes"),
+    };
+
+    /// <summary>
+    /// The elements of <paramref name="app"/> (null: every app) in <paramref name="order"/>. Times are compared as
+    /// instants: the apps write them with and without fractions of a second. Ties keep the engine's order.
+    /// </summary>
+    public static IReadOnlyList<TrayItem> Arranged(IEnumerable<TrayItem> items, string order, string? app = null)
+    {
+        var rows = items.Where(item => app is null || item.App == app).OrderByDescending(item => item.Pinned);
+        if (order == "source") rows = rows.ThenBy(item => item.App, Comparer<string>.Create((a, b) => a == b ? 0 : Names.Compare(AppName(a), AppName(b))));
+        if (order == "name") rows = rows.ThenBy(item => item.Label, Names.Comparer);
+        return rows.ThenByDescending(item => Timestamps.Parse(order == "edited" ? item.UpdatedAt : item.ShownAt) ?? DateTimeOffset.MinValue).ToList();
+    }
     /// <summary>The tags the engine keeps a decision with (`items_annotate`, `review`).</summary>
     public static readonly string[] ReviewTags = ["review:kept", "review:discarded"];
 

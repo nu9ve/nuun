@@ -9,10 +9,11 @@ namespace Nuun.Core.Library;
 /// </summary>
 public static class CodeProjects
 {
-    public static readonly string[] FilterKeys = ["all", "push", "pull", "changes", "attention", "clean"];
+    public static readonly string[] FilterKeys = ["all", "active", "push", "pull", "changes", "attention", "clean"];
 
     public static string FilterTitle(string filter) => filter switch
     {
+        "active" => Loc.T("Activos"),
         "push" => Loc.T("Por subir"),
         "pull" => Loc.T("Por bajar"),
         "changes" => Loc.T("Con cambios"),
@@ -21,8 +22,24 @@ public static class CodeProjects
         _ => Loc.T("Todos"),
     };
 
+    public static readonly string[] OrderKeys = ["recent", "pending", "changes", "name"];
+    /// <summary>The ones Inicio's panel offers.</summary>
+    public static readonly string[] HomeOrderKeys = ["recent", "pending", "changes"];
+
     public static (string Key, string Title)[] Orders =>
-        [("recent", Loc.T("Últimos cambios")), ("pending", Loc.T("Pendientes primero")), ("name", Loc.T("Nombre"))];
+        [("recent", Loc.T("Últimos cambios")), ("pending", Loc.T("Pendientes primero")), ("changes", Loc.T("Más cambios")), ("name", Loc.T("Nombre"))];
+
+    public static (string Key, string Title)[] HomeOrders =>
+        [("recent", Loc.T("Recientes")), ("pending", Loc.T("Pendientes")), ("changes", Loc.T("Más cambios"))];
+
+    /// <summary>
+    /// A repo with no commit in this long is dormant: nothing fetches it by itself and Inicio leaves it out;
+    /// «Actualizar todo» and its own «Traer» still do. A repo without commits yet is not dormant.
+    /// </summary>
+    public static readonly TimeSpan DormantAfter = TimeSpan.FromDays(180);
+
+    public static bool IsDormant(JsonNode? repo, DateTimeOffset? now = null) =>
+        LastCommit(repo) is > 0 and var last && (now ?? DateTimeOffset.UtcNow).ToUnixTimeMilliseconds() / 1000.0 - last > DormantAfter.TotalSeconds;
 
     /// <summary>Commits to push, by the last fetch.</summary>
     public static int ToPush(JsonNode? repo) => J.I(repo, "ahead");
@@ -37,6 +54,7 @@ public static class CodeProjects
 
     public static bool Matches(JsonNode? repo, string filter) => filter switch
     {
+        "active" => !IsDormant(repo),
         "push" => ToPush(repo) > 0,
         "pull" => ToPull(repo) > 0,
         "changes" => Changes(repo) > 0,
@@ -45,10 +63,11 @@ public static class CodeProjects
         _ => true,
     };
 
-    /// <summary>The filters with some repo, plus «Todos» and the chosen one.</summary>
+    /// <summary>The filters with some repo, plus «Todos» and the chosen one; «Activos» only when it leaves some repo out.</summary>
     public static IReadOnlyList<(string Filter, int Count)> Offered(IReadOnlyList<JsonNode?> repos, string chosen) =>
         FilterKeys.Select(filter => (filter, repos.Count(repo => Matches(repo, filter))))
-            .Where(entry => entry.filter == "all" || entry.filter == chosen || entry.Item2 > 0)
+            .Where(entry => entry.filter == "all" || entry.filter == chosen
+                || (entry.filter == "active" ? entry.Item2 < repos.Count : entry.Item2 > 0))
             .Select(entry => (entry.filter, entry.Item2)).ToList();
 
     public static bool MatchesQuery(JsonNode? repo, string query) =>
@@ -60,7 +79,11 @@ public static class CodeProjects
     public static double LastCommit(JsonNode? repo) => J.D(repo, "last_commit", "time");
 
     static int ByName(JsonNode? a, JsonNode? b) =>
-        string.Compare(J.S(a, "name"), J.S(b, "name"), StringComparison.CurrentCultureIgnoreCase);
+        Names.Compare(J.S(a, "name"), J.S(b, "name"));
+
+    /// <summary>The latest commit first, then the name.</summary>
+    static int ByCommit(JsonNode? a, JsonNode? b) =>
+        LastCommit(a) != LastCommit(b) ? LastCommit(b).CompareTo(LastCommit(a)) : ByName(a, b);
 
     static int Rank(JsonNode? repo)
     {
@@ -71,19 +94,20 @@ public static class CodeProjects
         return 4;
     }
 
-    /// <summary>By the last commit (default), what needs something first, or by name (18 dic).</summary>
+    /// <summary>
+    /// By the last commit (default), what needs something first, the most uncommitted changes, or by name. Within a rank, or
+    /// with the same changes, the latest commit leads.
+    /// </summary>
     public static List<JsonNode?> Sorted(IEnumerable<JsonNode?> repos, string order)
     {
-        var list = repos.ToList();
         Comparison<JsonNode?> compare = order switch
         {
-            "pending" => (a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : ByName(a, b),
-            "name" => (a, b) => ByName(a, b),
-            _ => (a, b) => LastCommit(a) != LastCommit(b) ? LastCommit(b).CompareTo(LastCommit(a)) : ByName(a, b),
+            "pending" => (a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : ByCommit(a, b),
+            "changes" => (a, b) => Changes(a) != Changes(b) ? Changes(b).CompareTo(Changes(a)) : ByCommit(a, b),
+            "name" => ByName,
+            _ => ByCommit,
         };
-        // List.Sort is not stable: the name breaks every tie, so equal entries never trade places visibly.
-        list.Sort(compare);
-        return list;
+        return repos.Order(Comparer<JsonNode?>.Create(compare)).ToList();
     }
 
     public enum Step { Commit, Pull, Push, Look }
@@ -101,9 +125,15 @@ public static class CodeProjects
         return Step.Look;
     }
 
-    /// <summary>Inicio's «Código»: repos with changes, commits to pull or to push; the most pressing first.</summary>
-    public static List<JsonNode?> QuickRows(IEnumerable<JsonNode?> repos) =>
-        Sorted(repos.Where(repo => ToPull(repo) > 0 || ToPush(repo) > 0 || Changes(repo) > 0), "pending");
+    static bool Pending(JsonNode? repo) => ToPull(repo) > 0 || ToPush(repo) > 0 || Changes(repo) > 0;
+
+    /// <summary>Inicio's «Código»: active repos with changes, commits to pull or to push.</summary>
+    public static List<JsonNode?> QuickRows(IEnumerable<JsonNode?> repos, string order = "recent", DateTimeOffset? now = null) =>
+        Sorted(repos.Where(repo => !IsDormant(repo, now) && Pending(repo)), order);
+
+    /// <summary>Repos left out of Inicio because they are dormant but have something pending.</summary>
+    public static int DormantPending(IEnumerable<JsonNode?> repos, DateTimeOffset? now = null) =>
+        repos.Count(repo => IsDormant(repo, now) && Pending(repo));
 
     /// <summary>«↓2 · ↑1 · 3 cambios · main».</summary>
     public static string QuickDetail(JsonNode? repo)

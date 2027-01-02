@@ -13,8 +13,8 @@ using Nuun.Core.Localization;
 namespace Nuun.Pages.Home;
 
 /// <summary>
-/// Inicio's «Código» (HomeFlowRow in HomeQuick.swift, 18 dic): the repos with changes or commits to pull or push,
-/// the most pressing first, each with its one next step: «Commit…» when there are changes (pushing would leave them
+/// Inicio's «Código» (CodeQuickPanel in CodeProjectsView.swift): the active repos with changes or commits to pull or push,
+/// in the order chosen here, each with its one next step: «Commit…» when there are changes (pushing would leave them
 /// out), «Bajar» when it is only behind, «Subir» when it is only ahead, else «Ver…» in Biblioteca → Proyectos → Código.
 /// The inventory is the one Código uses (`code_projects`, local only), so both show the same.
 /// </summary>
@@ -28,13 +28,13 @@ public static class CodeQuickPanel
         void Draw()
         {
             column.Children.Clear();
-            var rows = CodeProjects.QuickRows(CodeProjectsList.Repos);
+            var rows = CodeProjects.QuickRows(CodeProjectsList.Repos, LibraryKit.Preferences.HomeCodeOrder);
             var open = UI.Button(Loc.T("Ver repos"), () => ProjectsPage.ShowCode(shell), glyph: "\uE943");
             var refresh = LibraryKit.IconButton("\uE72C", Loc.T("Actualizar"), () => _ = RefreshAsync(state));
             refresh.IsEnabled = state.Calls.IsLive;
             column.Children.Add(UI.Columns(
                 (SectionHeader.Build(Loc.T("Código"), rows.Count == 0 ? null : rows.Count), new GridLength(1, GridUnitType.Star)),
-                (UI.Row(Space.S4, refresh, open), GridLength.Auto)));
+                (UI.Row(Space.S4, rows.Count == 0 ? null : OrderMenu(Draw), refresh, open), GridLength.Auto)));
             if (!state.Calls.IsLive)
             {
                 column.Children.Add(UI.Text(LibraryKit.NoEngine, TextRole.Muted, 12));
@@ -47,13 +47,22 @@ public static class CodeQuickPanel
             }
             if (rows.Count == 0)
             {
-                column.Children.Add(UI.Text(CodeProjectsList.HasRepos ? Loc.T("Sin repos por subir o bajar.") : Loc.T("Sin repos: elige sus carpetas en Biblioteca → Proyectos → Código."),
+                column.Children.Add(UI.Text(CodeProjectsList.HasRepos ? Loc.T("Sin repos activos por subir o bajar") : Loc.T("Sin repos: elige sus carpetas en Biblioteca → Proyectos → Código."),
                     TextRole.Muted, 12));
+                Dormant();
                 return;
             }
             foreach (var repo in rows.Take(Shown)) column.Children.Add(Row(state, shell, repo));
             if (rows.Count > Shown)
                 column.Children.Add(UI.Text(Loc.F("y {0} más en Código", rows.Count - Shown), TextRole.Muted, 12));
+            Dormant();
+        }
+        // The dormant ones are not rows here, but what they keep is said.
+        void Dormant()
+        {
+            if (CodeProjects.DormantPending(CodeProjectsList.Repos) is > 0 and var dormant)
+                column.Children.Add(UI.Text(Loc.Count(dormant, "{0} repo sin commits en seis meses también tiene pendientes: está en Ver repos.",
+                    "{0} repos sin commits en seis meses también tienen pendientes: están en Ver repos."), TextRole.Muted, 12));
         }
 
         void OnChanged() => Draw();
@@ -64,6 +73,18 @@ public static class CodeQuickPanel
         AutomationProperties.SetName(surface, Loc.T("Código"));
         return surface;
     }
+
+    /// <summary>Which repos lead the panel: the latest commits, what needs something, the most changes.</summary>
+    static UIElement OrderMenu(Action draw) => LibraryKit.MenuButton(null, Glyphs.Sort, Loc.T("Qué repos van primero"), flyout =>
+    {
+        foreach (var (key, title) in CodeProjects.HomeOrders)
+            flyout.Items.Add(LibraryKit.Pick("order", title, LibraryKit.Preferences.HomeCodeOrder == key, () =>
+            {
+                LibraryKit.Preferences.HomeCodeOrder = key;
+                LibraryKit.SavePreferences();
+                draw();
+            }));
+    });
 
     /// <summary>The inventory again (local), then a fetch of the stale remotes (15 min), as Código's own timer.</summary>
     static async Task RefreshAsync(AppState state)

@@ -33,6 +33,7 @@ public static class Glyphs
     public const string Language = "\uE774";      // globe
     public const string Diagnostics = "\uE9D9";   // stethoscope
     public const string Controllers = "\uE7FC";   // pianokeys
+    public const string Sort = "\uE8CB";          // arrow.up.arrow.down
     public const string Up = "\uE74A";
     public const string Check = "\uE73E";
     public const string Play = "\uE768";

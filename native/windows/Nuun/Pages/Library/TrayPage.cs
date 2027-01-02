@@ -36,6 +36,15 @@ public sealed class TrayStore
     bool migrationTried;
     int reads;
 
+    /// <summary>The order chosen for every list of notes, kept between launches.</summary>
+    public string Order
+    {
+        get => LibraryKit.Preferences.TrayOrder;
+        set { LibraryKit.Preferences.TrayOrder = value; LibraryKit.SavePreferences(); Notify(); }
+    }
+    /// <summary>What the lists show: the page in the chosen order, of the chosen app.</summary>
+    public IReadOnlyList<TrayItem> Shown => Tray.Arranged(Page.Items, Order, Filter.App);
+
     public TrayItem? Selected => Page.Items.FirstOrDefault(item => item.Id == SelectedId);
 
     /// <summary>A local change (selection, a status line): the view draws again without asking the engine.</summary>
@@ -186,6 +195,7 @@ public static class TrayPage
                 ToolTipService.SetToolTip(decide, Loc.T("Decide una por una las notas que faltan"));
                 actions.Add(decide);
             }
+            actions.Add(TrayViews.OrderMenu(store));
             actions.Add(refresh);
             header.Child = PageHeader.Build(Loc.T("Bandeja"), Loc.T("Notas, enlaces, ideas y sonidos de todas las apps"), [.. actions]);
             filters.Child = TrayViews.FilterBar(state, store);
@@ -227,6 +237,33 @@ public static class TrayPage
 /// <summary>The Bandeja's pieces, shared by Biblioteca → Bandeja and Inicio's Notas rápidas.</summary>
 public static class TrayViews
 {
+    /// <summary>
+    /// How the notes are ordered and of which app, behind one icon: in Inicio's Notas rápidas and in the Bandeja. Only one
+    /// app's notes show in accent, so a short list is never a mystery.
+    /// </summary>
+    public static UIElement OrderMenu(TrayStore store)
+    {
+        var button = LibraryKit.MenuButton(null, Glyphs.Sort, Loc.T("Ordenar y filtrar las notas"), flyout =>
+        {
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Orden"), null));
+            foreach (var order in Tray.OrderKeys)
+                flyout.Items.Add(LibraryKit.Pick("order", Tray.OrderTitle(order), store.Order == order, () => store.Order = order));
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            flyout.Items.Add(LibraryKit.Item(Loc.T("Origen"), null));
+            void Of(string? app) { store.Filter = store.Filter with { App = app }; store.Notify(); }
+            flyout.Items.Add(LibraryKit.Pick("app", Loc.T("Todas las apps"), store.Filter.App is null, () => Of(null)));
+            // The chosen one stays in the menu when nothing of it is left with the other filters.
+            foreach (var app in store.Page.Apps.Union(store.Filter.App is { } chosen ? [chosen] : []))
+                flyout.Items.Add(LibraryKit.Pick("app", Tray.AppName(app), store.Filter.App == app, () => Of(app)));
+        });
+        if (store.Filter.App is { } only)
+        {
+            button.Content = UI.Icon(Glyphs.Sort, 14, "accentText");
+            AutomationProperties.SetHelpText(button, Tray.AppName(only));
+        }
+        return button;
+    }
+
     /// <summary>Kind, profile, project and whether done ones show.</summary>
     public static UIElement FilterBar(AppState state, TrayStore store)
     {
@@ -263,9 +300,10 @@ public static class TrayViews
     public static UIElement List(TrayStore store, string empty)
     {
         var column = UI.Column(Space.S2);
-        if (store.Page.Items.Count == 0 && !store.Loading)
+        var items = store.Shown;
+        if (items.Count == 0 && !store.Loading)
             column.Children.Add(EmptyState.Build("\uE7B8", empty));
-        foreach (var item in store.Page.Items)
+        foreach (var item in items)
         {
             var row = Row(item);
             // Two or three lines in their own colors: a card, whose selected fill lets them be read in every skin.

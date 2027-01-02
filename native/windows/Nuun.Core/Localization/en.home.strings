@@ -109,10 +109,11 @@
 /* ----- Inicio: notas rápidas y código ----- */
 "Nota rápida" = "Quick note";
 "Enlace guardado." = "Link saved.";
+"{0} repo sin commits en seis meses también tiene pendientes: está en Ver repos." = "{0} repo without commits in six months also has pending work: see it in See repos.";
+"Sin notas pendientes de {0}." = "No pending notes from {0}.";
 "Sin notas pendientes: lo que guardes aquí aparece en la Bandeja." = "No pending notes: what you save here shows up in the Inbox.";
 "Abrir en la Bandeja" = "Open in the Inbox";
 "No se pudo abrir ese enlace." = "Could not open that link.";
-"Sin repos por subir o bajar." = "No repos to push or pull.";
 "Sin repos: elige sus carpetas en Biblioteca → Proyectos → Código." = "No repos: choose their folders in Library → Projects → Code.";
 "y {0} más en Código" = "and {0} more in Code";
 

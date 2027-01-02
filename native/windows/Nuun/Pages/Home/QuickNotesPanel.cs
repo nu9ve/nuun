@@ -36,13 +36,13 @@ public static class QuickNotesPanel
 
         void Draw()
         {
-            var items = Tray.QuickItems(store.Page.Items);
+            var items = Tray.QuickItems(store.Shown);
             var refresh = LibraryKit.IconButton("\uE72C", Loc.T("Actualizar"), () => _ = store.LoadAsync(state));
             refresh.IsEnabled = state.Calls.IsLive && !store.Loading;
             var all = UI.Button(Loc.T("Ver notas"), () => shell.ShowLibrary("tray"));
             header.Child = UI.Columns(
                 (SectionHeader.Build(Loc.T("Notas rápidas"), items.Count == 0 ? null : items.Count), new GridLength(1, GridUnitType.Star)),
-                (UI.Row(Space.S4, refresh, all), GridLength.Auto));
+                (UI.Row(Space.S4, TrayViews.OrderMenu(store), refresh, all), GridLength.Auto));
             save.IsEnabled = state.Calls.IsLive && !saving && Tray.Quick(entry.Text) is not null;
             entry.IsEnabled = state.Calls.IsLive;
             var message = store.Status.Length > 0 ? store.Status : saved;
@@ -102,7 +102,7 @@ public static class QuickNotesPanel
     {
         if (!state.Calls.IsLive) return UI.Text(LibraryKit.NoEngine, TextRole.Muted, 12);
         if (items.Count == 0)
-            return store.Loading ? LibraryKit.Spinner() : (UIElement)UI.Text(Loc.T("Sin notas pendientes: lo que guardes aquí aparece en la Bandeja."), TextRole.Muted, 12);
+            return store.Loading ? LibraryKit.Spinner() : (UIElement)UI.Text(store.Filter.App is { } app ? Loc.F("Sin notas pendientes de {0}.", Tray.AppName(app)) : Loc.T("Sin notas pendientes: lo que guardes aquí aparece en la Bandeja."), TextRole.Muted, 12);
         var column = UI.Column(Space.S2);
         foreach (var item in items)
         {

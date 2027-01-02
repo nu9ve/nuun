@@ -32,6 +32,30 @@ public class TrayReviewTests
     }
 
     [Fact]
+    public void EveryListTakesTheChosenOrderAndApp()
+    {
+        static TrayItem Item(string app, string title, string created, string? updated = null, bool pinned = false) =>
+            new() { App = app, ItemId = title, Title = title, CreatedAt = created, UpdatedAt = updated ?? created, Pinned = pinned };
+        TrayItem[] items =
+        [
+            Item("navi", "nota 10", "2026-12-20T10:00:00Z", "2026-12-25T10:00:00Z"), Item("stalker", "Nota 2", "2026-12-21T10:00:00Z"),
+            // The same second, with and without its fraction.
+            Item("navi", "b", "2026-12-21T10:00:00.5Z"), Item("nuun", "fija", "2026-12-01T10:00:00Z", pinned: true),
+        ];
+        string[] Order(string order, string? app = null) => [.. Tray.Arranged(items, order, app).Select(item => item.Title)];
+        // What is pinned leads in every order.
+        Assert.Equal(["fija", "b", "Nota 2", "nota 10"], Order("recent"));
+        Assert.Equal(["fija", "nota 10", "b", "Nota 2"], Order("edited"));
+        // devyat, Navi: by the name the person reads.
+        Assert.Equal(["fija", "Nota 2", "b", "nota 10"], Order("source"));
+        Assert.Equal(["fija", "b", "Nota 2", "nota 10"], Order("name"));
+        Assert.Equal(["b", "nota 10"], Order("recent", "navi"));
+        Assert.Empty(Order("recent", "x"));
+        // The engine is not asked for the app: it has no such filter.
+        Assert.Equal(new TrayFilter().Parameters().ToJsonString(), new TrayFilter(App: "navi").Parameters().ToJsonString());
+    }
+
+    [Fact]
     public void TheReviewReadsItsStateAndItsFilter()
     {
         var page = TrayPageData.From(JsonNode.Parse("""

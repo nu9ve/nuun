@@ -194,14 +194,19 @@ public static class HomeView
             codeActive = active;
             Schedule();
         }
+        // The repos are read here (local, no network): without this, «Código» would say it is up to date before anyone looked.
+        // Again with «Poner al día», because the page may open before the engine.
+        void ReadCode() => _ = CodeProjectsList.EnsureLoadedAsync(state);
         root.Loaded += (_, _) =>
         {
             CatchUpState.Changed += Schedule;
+            CatchUpState.Changed += ReadCode;
             CodeProjectsList.Changed += OnCode;
             lights.Attach();
+            ReadCode();
             if (!CatchUpState.Loaded && !CatchUpState.Loading) _ = CatchUpState.RefreshAsync(state);
         };
-        root.Unloaded += (_, _) => { CatchUpState.Changed -= Schedule; CodeProjectsList.Changed -= OnCode; if (!root.IsLoaded) lights.Detach(); };
+        root.Unloaded += (_, _) => { CatchUpState.Changed -= Schedule; CatchUpState.Changed -= ReadCode; CodeProjectsList.Changed -= OnCode; if (!root.IsLoaded) lights.Detach(); };
         root.SizeChanged += (_, e) =>
         {
             var gutter = WindowLayout.Gutter(e.NewSize.Width);

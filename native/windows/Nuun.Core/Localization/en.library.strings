@@ -44,7 +44,7 @@
 
 /* ----- Código ----- */
 "Leyendo repos…" = "Reading repos…";
-"Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor." = "While this view is open, the remotes are asked every 15 minutes. Pull is fast-forward only and push never forces; what can't be settled here opens in Windows Terminal or the editor.";
+"Con la vista abierta, cada 15 minutos se pregunta a los remotos de los repos activos (con commits en los últimos seis meses); los dormidos, con «Actualizar todo». Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor." = "While this view is open, the remotes of the active repos (with commits in the last six months) are asked every 15 minutes; the dormant ones, with “Update all”. Pull is fast-forward only and push never forces; what can't be settled here opens in Windows Terminal or the editor.";
 "Limpiar builds viejas…: revisa las builds de este repo menos la más reciente de cada carpeta y las manda a la Papelera de reciclaje" = "Clean old builds…: review this repo's builds except the newest of each folder and move them to the Recycle Bin";
 "Limpiar {0} builds viejas" = "Clean {0} old builds";
 "{0} · {1} · en uso" = "{0} · {1} · in use";
@@ -184,7 +184,6 @@
 "Revisar para la Papelera…" = "Review for the Recycle Bin…";
 "Se libera desde su herramienta, no a la Papelera" = "Freed from its own tool, not to the Recycle Bin";
 "Muestra lo que hace nüün hoy, con tus discos. Todavía no se edita aquí; nada se mueve sin un plan revisado." = "Shows what nüün does today, with your disks. It cannot be edited here yet; nothing moves without a reviewed plan.";
-"Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada." = "Asks each remote what is new (fetch). It pulls and pushes nothing.";
 
 /* ----- Jornadas (Library/Days.cs, Pages/Library/DaysPage.cs): sólo lo que la Mac no dice igual ----- */
 "{0} nota" = "{0} note";

@@ -216,13 +216,13 @@ public static class CodeProjectsList
         else if (loading) status.Children.Add(LibraryKit.Spinner());
         var newGroup = UI.Button(Loc.T("Nuevo grupo…"), () => _ = CodeProjectsDialogs.NewGroupAsync(view.State, view.Shell, []), glyph: "\uE8F4");
         newGroup.IsEnabled = repos.Count > 0;
-        var fetchAll = UI.Button(Loc.T("Actualizar todo"), () => _ = FetchAsync(view.State, staleOnly: false), glyph: "\uE895");
+        var fetchAll = UI.Button(Loc.T("Actualizar todo"), () => _ = FetchAsync(view.State, staleOnly: false, dormantToo: true), glyph: "\uE895");
         fetchAll.IsEnabled = !loading && fetchProgress is null;
-        ToolTipService.SetToolTip(fetchAll, Loc.T("Pregunta a cada remoto qué hay de nuevo (fetch). No baja ni sube nada."));
+        ToolTipService.SetToolTip(fetchAll, Loc.T("Pregunta a cada remoto qué hay de nuevo (fetch), también a los dormidos. No baja ni sube nada."));
         column.Children.Add(UI.Columns(
             (UI.Row(Space.S8, filters, order), new GridLength(1, GridUnitType.Star)),
             (UI.Row(Space.S8, status, newGroup, fetchAll, FoldersMenu(view)), GridLength.Auto)));
-        column.Children.Add(UI.Text(Loc.T("Con la vista abierta, cada 15 minutos se pregunta a los remotos. Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor."), TextRole.Muted, 12));
+        column.Children.Add(UI.Text(Loc.T("Con la vista abierta, cada 15 minutos se pregunta a los remotos de los repos activos (con commits en los últimos seis meses); los dormidos, con «Actualizar todo». Bajar es sólo fast-forward y subir nunca fuerza; lo que no se resuelve aquí se abre en Windows Terminal o el editor."), TextRole.Muted, 12));
         column.Children.Add(PilesCaption(view));
 
         if (loadError is { } error) column.Children.Add(Banner.Build(BannerTone.Danger, error, () => { loadError = null; Render(); }));
@@ -529,12 +529,16 @@ public static class CodeProjectsList
             if (J.S(repos[i], "path") == path) { repos[i] = J.Copy(repo); return; }
     }
 
-    /// <summary>Fetches the repos with a remote, four at a time, with progress. Only the stale ones (15 min) if asked.</summary>
-    public static async Task FetchAsync(AppState state, bool staleOnly)
+    /// <summary>
+    /// Fetches the repos with a remote, four at a time, with progress. Only the stale ones (15 min) if asked;
+    /// <paramref name="dormantToo"/>, also the ones without a commit in six months, which only «Actualizar todo» asks for.
+    /// </summary>
+    public static async Task FetchAsync(AppState state, bool staleOnly, bool dormantToo = false)
     {
         if (fetchProgress is not null || !state.Calls.IsLive) return;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var repos = Repos.Where(r => CodeProjects.HasRemote(r) && (!staleOnly || now - J.D(r, "last_fetch") > 15 * 60)).Select(J.Copy).ToList();
+        var repos = Repos.Where(r => CodeProjects.HasRemote(r) && (dormantToo || !CodeProjects.IsDormant(r))
+            && (!staleOnly || now - J.D(r, "last_fetch") > 15 * 60)).Select(J.Copy).ToList();
         if (repos.Count == 0) return;
         fetchProgress = (0, repos.Count);
         Notify();

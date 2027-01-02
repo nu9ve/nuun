@@ -910,6 +910,14 @@ static class LibraryKit
         return item;
     }
 
+    /// <summary>One of a few options of a menu, marked when it is the chosen one of its <paramref name="group"/>.</summary>
+    public static MenuFlyoutItem Pick(string group, string text, bool chosen, Action choose)
+    {
+        var item = new RadioMenuFlyoutItem { Text = text, GroupName = group, IsChecked = chosen };
+        item.Click += (_, _) => choose();
+        return item;
+    }
+
     /// <summary>What Windows cannot do yet: disabled, with the reason where the shortcut text goes.</summary>
     public static MenuFlyoutItem Unavailable(string text, string glyph, string reason)
     {
